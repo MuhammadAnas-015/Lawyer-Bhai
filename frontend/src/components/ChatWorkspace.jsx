@@ -5,7 +5,7 @@ import { createChat, deleteChat, listChats, readChat, updateChat } from "../util
 import { detectTextLang, useT } from "../utils/i18n.jsx";
 import { cleanAnswer, saveReferences } from "../utils/chatAnswer";
 import Icon from "./Icon";
-import ChatAnswerCard, { SourceViewer } from "./ChatAnswerCard";
+import ChatReply, { SourceViewer } from "./ChatReply";
 import "./ChatWorkspace.css";
 
 function chatTitle(text) {
@@ -13,8 +13,6 @@ function chatTitle(text) {
   const letters = Array.from(clean);
   return letters.length > 64 ? letters.slice(0, 63).join("") + "…" : clean;
 }
-
-const PROMPTS = ["lease", "work", "notice"];
 
 export default function ChatWorkspace({ active, lang }) {
   const { t } = useT();
@@ -112,14 +110,6 @@ export default function ChatWorkspace({ active, lang }) {
     setAction(null);
     setError("workspace.conflict");
     await loadHistory();
-  }
-
-  function prepareNextStep(message, index) {
-    const question = messages.slice(0, index).reverse().find(item => item.role === "user");
-    const context = question?.content ? "\n\n" + t("answer.context") + " " + question.content : "";
-    const nextStep = t(message.lang === "roman-ur" ? "answer.promptRoman" : "answer.prompt") + context;
-    setDraft(previous => previous.trim() ? previous.trimEnd() + "\n\n" + nextStep : nextStep);
-    composer.current?.focus();
   }
 
   function submit(event) {
@@ -235,18 +225,11 @@ export default function ChatWorkspace({ active, lang }) {
             <span className="chat-brand-mark"><Icon name="shield" size={25} /></span>
             <h2>{t("workspace.welcome")}</h2>
             <p>{t("chat.intro")}</p>
-            <div className="chat-prompts">
-              {PROMPTS.map(prompt => <button key={prompt} type="button" disabled={busy}
-                onClick={() => { setDraft(t("workspace." + prompt)); composer.current?.focus(); }}>
-                {t("workspace." + prompt)}
-              </button>)}
-            </div>
           </div>}
           {messages.map((message, index) => message.role === "user" ? (
             <div className="chat-question" key={index} dir="auto">{message.content}</div>
           ) : (
-            <ChatAnswerCard key={index} message={message} busy={busy}
-              onPrepare={() => prepareNextStep(message, index)} onSources={setSources} />
+            <ChatReply key={index} message={message} onSources={setSources} />
           ))}
           {pending && <>
             <div className="chat-question" dir="auto">{pending}</div>

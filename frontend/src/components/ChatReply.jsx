@@ -4,8 +4,6 @@ import { useT } from "../utils/i18n.jsx";
 import { renderMd } from "../utils/renderMd.jsx";
 import Icon from "./Icon";
 
-const DETAILS = ["province", "dates", "documents"];
-
 export function SourceViewer({ sources, close }) {
   const { t } = useT();
   const dialog = useRef(null);
@@ -61,40 +59,21 @@ export function SourceViewer({ sources, close }) {
   );
 }
 
-export default function ChatAnswerCard({ message, onPrepare, onSources, busy }) {
+export default function ChatReply({ message, onSources }) {
   const { t } = useT();
   const sources = Array.isArray(message.laws) ? message.laws : [];
   const answer = cleanAnswer(message.content);
 
   return (
-    <article className="chat-answer chat-answer-card">
+    <article className="chat-answer">
       <div className="chat-answer-label"><Icon name="shield" size={16} /> {t("chat.name")}</div>
-      <div className="chat-answer-section">
-        <h3>{t("answer.summary")}</h3>
-        <div dir="auto">{answer ? renderMd(answer) : t("answer.empty")}</div>
-      </div>
-      <div className="chat-answer-review">
-        <h3>{t("answer.depends")}</h3>
-        <p>{t("answer.reviewNote")}</p>
-        <ul>{DETAILS.map(detail => <li key={detail}>{t("answer." + detail)}</li>)}</ul>
-      </div>
-      <div className="chat-answer-next">
-        <div>
-          <h3>{t("answer.next")}</h3>
-          <p>{t("answer.nextDescription")}</p>
-        </div>
-        <button className="chat-answer-primary" type="button" disabled={busy} onClick={onPrepare}>
-          {t("answer.prepare")}
+      <div dir="auto">{answer ? renderMd(answer) : t("answer.empty")}</div>
+      {sources.length > 0 && (
+        <button className="chat-view-sources" type="button" onClick={() => onSources(sources)}>
+          <Icon name="book-open" size={15} /> {t("answer.sourcesShort")}
+          <span className="chat-source-count">{sources.length}</span>
         </button>
-      </div>
-      <footer>
-        {sources.length ? (
-          <button className="chat-view-sources" type="button" onClick={() => onSources(sources)}>
-            <Icon name="book-open" size={17} /> {t("answer.viewSources")}
-            <span className="chat-source-count">{sources.length}</span>
-          </button>
-        ) : <p>{t("answer.noSources")}</p>}
-      </footer>
+      )}
     </article>
   );
 }

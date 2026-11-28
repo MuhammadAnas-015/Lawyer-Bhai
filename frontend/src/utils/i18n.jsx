@@ -4,19 +4,8 @@ import { createContext, useContext } from "react";
 //  Translation dictionary — every UI string in EN + UR
 // ─────────────────────────────────────────────────────────────
 export const STRINGS = {
-  "answer.summary": { en: "In plain language", ur: "آسان الفاظ میں" },
-  "answer.depends": { en: "What to confirm", ur: "کن تفصیلات کی تصدیق کریں" },
-  "answer.reviewNote": { en: "These details can change which rules apply.", ur: "ان تفصیلات سے پتہ چلتا ہے کہ کون سے قواعد لاگو ہو سکتے ہیں۔" },
   "answer.province": { en: "Province or territory", ur: "صوبہ یا علاقہ" },
-  "answer.dates": { en: "Relevant dates", ur: "متعلقہ تاریخیں" },
-  "answer.documents": { en: "Agreement or notice", ur: "معاہدہ یا نوٹس" },
-  "answer.next": { en: "Next step", ur: "اگلا قدم" },
-  "answer.nextDescription": { en: "Ask for a checklist based on this reply.", ur: "اس جواب کی بنیاد پر چیک لسٹ مانگیں۔" },
-  "answer.prepare": { en: "Prepare a checklist", ur: "چیک لسٹ تیار کریں" },
-  "answer.context": { en: "Question from this reply:", ur: "اس جواب سے متعلق سوال:" },
-  "answer.prompt": { en: "Turn this discussion into a short checklist. Identify the facts or documents I need to confirm and give one practical next step. Cite a source only if it supports that step.", ur: "اس گفتگو کو مختصر چیک لسٹ میں بدلیں۔ بتائیں کن حقائق یا دستاویزات کی تصدیق ضروری ہے، اور ایک عملی اگلا قدم بتائیں۔ حوالے صرف اس صورت میں دیں جب وہ اس قدم کی تائید کریں۔" },
-  "answer.promptRoman": { en: "Is discussion ki short checklist bana do. Batao kin details ya documents ko verify karna hai aur aik practical agla qadam batao. Source sirf tab do jab woh us qadam ko support karta ho.", ur: "اس گفتگو کی مختصر چیک لسٹ بنائیں۔" },
-  "answer.viewSources": { en: "View sources", ur: "حوالے دیکھیں" },
+  "answer.sourcesShort": { en: "Sources", ur: "حوالے" },
   "answer.sources": { en: "Sources for this reply", ur: "اس جواب کے حوالے" },
   "answer.sourceNote": { en: "These references came from the search. Check the current text and whether it applies to your situation.", ur: "یہ حوالے تلاش سے ملے ہیں۔ موجودہ متن اور اپنے معاملے پر اس کے اطلاق کی تصدیق کریں۔" },
   "answer.closeSources": { en: "Close sources", ur: "حوالے بند کریں" },
@@ -26,7 +15,6 @@ export const STRINGS = {
   "answer.revision": { en: "Revision", ur: "نظرثانی" },
   "answer.openSource": { en: "Open source", ur: "ماخذ کھولیں" },
   "answer.noSourceLink": { en: "The catalog did not provide a direct link for this reference.", ur: "کیٹلاگ میں اس حوالے کا براہ راست لنک دستیاب نہیں ہے۔" },
-  "answer.noSources": { en: "No source references were returned for this reply.", ur: "اس جواب کے لیے کوئی حوالہ دستیاب نہیں ہوا۔" },
   "answer.empty": { en: "A usable reply was unavailable. Please rephrase your question.", ur: "قابل استعمال جواب دستیاب نہیں ہوا۔ اپنا سوال دوسرے انداز میں پوچھیں۔" },
 
   "workspace.new": { en: "New chat", ur: "نئی گفتگو" },
@@ -39,9 +27,6 @@ export const STRINGS = {
   "workspace.delete": { en: "Delete chat", ur: "گفتگو حذف کریں" },
   "workspace.transcript": { en: "Conversation", ur: "گفتگو" },
   "workspace.welcome": { en: "What would you like to discuss?", ur: "آپ کس مسئلے پر بات کرنا چاہتے ہیں؟" },
-  "workspace.lease": { en: "Help me understand a rent agreement", ur: "کرایہ نامہ سمجھنے میں میری مدد کریں" },
-  "workspace.work": { en: "I have a question about my job contract", ur: "ملازمت کے معاہدے کے بارے میں میرا سوال ہے" },
-  "workspace.notice": { en: "What should I check in a legal notice?", ur: "قانونی نوٹس میں کیا دیکھنا چاہیے؟" },
   "workspace.thinking": { en: "Preparing a reply…", ur: "جواب تیار ہو رہا ہے…" },
   "workspace.missing": { en: "This chat is no longer available.", ur: "یہ گفتگو اب دستیاب نہیں ہے۔" },
   "workspace.openError": { en: "Could not open this chat. Try again.", ur: "گفتگو نہیں کھل سکی۔ دوبارہ کوشش کریں۔" },

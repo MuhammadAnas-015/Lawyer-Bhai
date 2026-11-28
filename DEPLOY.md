@@ -1,5 +1,13 @@
 # Lawyer Bhai AI — Deployment Guide
 
+## Current production deployment
+
+- Frontend: [Lawyer Bhai AI on Vercel](https://www.lawyerbhaiai.me/).
+- FastAPI backend: [Lawyer Bhai Docker Space](https://huggingface.co/spaces/Muhammadanas015/lawyer-bhai-api), serving [the API](https://muhammadanas015-lawyer-bhai-api.hf.space/).
+- Backend updates must be integrated into the Space repository. A frontend deployment on Vercel does not update its backend.
+
+The steps below are historical setup notes, including the earlier Render deployment option.
+
 ## Step 1 — GitHub pe upload karo
 
 1. https://github.com pe account banao (free)
@@ -29,7 +37,7 @@ git push -u origin main
 
 ---
 
-## Step 3 — Backend Deploy (Render — FREE)
+## Historical Step 3 — Render backend setup
 
 1. https://render.com pe account banao
 2. "New Web Service" → GitHub repo connect karo

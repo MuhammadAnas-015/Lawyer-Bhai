@@ -23,7 +23,9 @@ The first command parses and validates locally. The second generates embeddings 
 
 ## Backend configuration
 
-Set these variables on the API host after populating and validating the catalog:
+The production FastAPI backend runs in the [Lawyer Bhai Docker Space](https://huggingface.co/spaces/Muhammadanas015/lawyer-bhai-api). The Space has its own repository and runtime. Compare its current backend files with the reviewed GitHub changes before synchronizing them to the Space. Preserve the existing provider fallbacks and verify the Space build and chat response.
+
+After populating and validating the catalog, add these settings in the Space under **Settings → Variables and secrets**. Store credential values as [Space secrets](https://huggingface.co/docs/hub/spaces-overview#managing-secrets-and-environment-variables):
 
 - `LEGAL_CATALOG_SUPABASE_URL` and `LEGAL_CATALOG_SERVICE_KEY` for server-only database access.
 - `LEGAL_EMBEDDING_URL`, `LEGAL_EMBEDDING_API_KEY`, and `LEGAL_EMBEDDING_MODEL` for an OpenAI-compatible embeddings endpoint returning vectors with 1,536 dimensions. Use the same multilingual model for ingest and search. Re-embed the corpus before switching model families.

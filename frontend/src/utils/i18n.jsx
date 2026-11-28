@@ -4,6 +4,31 @@ import { createContext, useContext } from "react";
 //  Translation dictionary — every UI string in EN + UR
 // ─────────────────────────────────────────────────────────────
 export const STRINGS = {
+  "workspace.new": { en: "New chat", ur: "نئی گفتگو" },
+  "workspace.history": { en: "Chat history", ur: "گفتگو کی تاریخ" },
+  "workspace.loading": { en: "Loading chats…", ur: "گفتگو لوڈ ہو رہی ہے…" },
+  "workspace.retryHistory": { en: "Could not load chats. Retry", ur: "گفتگو لوڈ نہیں ہوئی۔ دوبارہ کوشش کریں" },
+  "workspace.empty": { en: "Your saved chats will appear here.", ur: "محفوظ گفتگو یہاں نظر آئے گی۔" },
+  "workspace.more": { en: "Show older chats", ur: "پرانی گفتگو دیکھیں" },
+  "workspace.rename": { en: "Rename chat", ur: "نام تبدیل کریں" },
+  "workspace.delete": { en: "Delete chat", ur: "گفتگو حذف کریں" },
+  "workspace.transcript": { en: "Conversation", ur: "گفتگو" },
+  "workspace.welcome": { en: "What would you like to discuss?", ur: "آپ کس مسئلے پر بات کرنا چاہتے ہیں؟" },
+  "workspace.lease": { en: "Help me understand a rent agreement", ur: "کرایہ نامہ سمجھنے میں میری مدد کریں" },
+  "workspace.work": { en: "I have a question about my job contract", ur: "ملازمت کے معاہدے کے بارے میں میرا سوال ہے" },
+  "workspace.notice": { en: "What should I check in a legal notice?", ur: "قانونی نوٹس میں کیا دیکھنا چاہیے؟" },
+  "workspace.thinking": { en: "Preparing a reply…", ur: "جواب تیار ہو رہا ہے…" },
+  "workspace.missing": { en: "This chat is no longer available.", ur: "یہ گفتگو اب دستیاب نہیں ہے۔" },
+  "workspace.openError": { en: "Could not open this chat. Try again.", ur: "گفتگو نہیں کھل سکی۔ دوبارہ کوشش کریں۔" },
+  "workspace.conflict": { en: "This chat changed on another device. Review the latest history and retry.", ur: "یہ گفتگو کسی دوسرے آلے پر بدلی گئی ہے۔ تازہ گفتگو دیکھ کر دوبارہ کوشش کریں۔" },
+  "workspace.saveError": { en: "The reply could not be saved. Your draft is still here.", ur: "جواب محفوظ نہیں ہو سکا۔ آپ کا مسودہ موجود ہے۔" },
+  "workspace.replyError": { en: "Could not get a reply. Your draft is still here.", ur: "جواب نہیں مل سکا۔ آپ کا مسودہ موجود ہے۔" },
+  "workspace.changeError": { en: "Could not update the chat. Try again.", ur: "گفتگو تبدیل نہیں ہو سکی۔ دوبارہ کوشش کریں۔" },
+  "workspace.title": { en: "Conversation title", ur: "گفتگو کا عنوان" },
+  "workspace.deleteWarning": { en: "Delete this conversation and its messages?", ur: "یہ گفتگو اور اس کے پیغامات حذف کریں؟" },
+  "workspace.cancel": { en: "Cancel", ur: "منسوخ کریں" },
+  "workspace.save": { en: "Save", ur: "محفوظ کریں" },
+
   // ── Sidebar ──
   "nav.home":        { en: "Home",        ur: "ہوم" },
   "nav.chat":        { en: "Chat", ur: "گفتگو" },

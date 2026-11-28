@@ -1,6 +1,8 @@
 import { useState, useRef, useEffect } from "react";
 import { api } from "../utils/api";
 import { renderMd } from "../utils/renderMd.jsx";
+import { detectTextLang, useT } from "../utils/i18n.jsx";
+import LegalReferences from "./LegalReferences";
 
 const TypingDots = () => (
   <div style={{ display: "flex", gap: 4, padding: "4px 2px", alignItems: "center" }}>
@@ -25,7 +27,8 @@ const AiAvatar = () => (
   </div>
 );
 
-const InlineChat = ({ contextHistory = [], replyLang = "en", placeholder, lang = "en" }) => {
+const InlineChat = ({ contextHistory = [], replyLang = "en", placeholder, lang = "en", standalone = false, active = true }) => {
+  const { t } = useT();
   const defaultPlaceholder = lang === "ur"
     ? "مزید سوال پوچھیں..."
     : lang === "roman-ur"
@@ -35,21 +38,29 @@ const InlineChat = ({ contextHistory = [], replyLang = "en", placeholder, lang =
   const [msgs, setMsgs]     = useState([]);
   const [input, setInput]   = useState("");
   const [typing, setTyping] = useState(false);
+  const [error, setError] = useState(false);
+  const inputRef = useRef(null);
   const endRef    = useRef(null);
   const lastAiRef = useRef(null);
 
   useEffect(() => {
+    if (standalone && active) inputRef.current?.focus({ preventScroll: true });
+  }, [standalone, active]);
+
+  useEffect(() => {
+    if (!active) return;
     const last = msgs[msgs.length - 1];
     if (last?.role === "ai" && lastAiRef.current) {
       setTimeout(() => lastAiRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 50);
     } else {
       setTimeout(() => endRef.current?.scrollIntoView({ behavior: "smooth" }), 50);
     }
-  }, [msgs, typing]);
+  }, [msgs, typing, active]);
 
   const send = async () => {
     const txt = input.trim();
     if (!txt || typing) return;
+    setError(false);
     setMsgs(m => [...m, { role: "user", text: txt }]);
     setInput("");
     setTyping(true);
@@ -58,16 +69,17 @@ const InlineChat = ({ contextHistory = [], replyLang = "en", placeholder, lang =
         ...contextHistory,
         ...msgs.map(m => ({ role: m.role === "ai" ? "assistant" : "user", content: m.text })),
       ];
-      const data = await api.chat(txt, history, replyLang);
-      setTyping(false);
-      setMsgs(m => [...m, { role: "ai", text: data.reply }]);
+      const recentMessages = [txt, ...msgs.filter(m => m.role === "user").slice(-2).map(m => m.text)].join(" ");
+      const responseLang = standalone ? (lang === "ur" ? "ur" : detectTextLang(recentMessages)) : replyLang;
+      const data = await api.chat(txt, history, responseLang);
+      if (typeof data.reply !== "string" || !data.reply.trim()) throw new Error("Empty reply");
+      setMsgs(m => [...m, { role: "ai", text: data.reply, laws: data.matched_laws, lang: responseLang }]);
     } catch {
+      setMsgs(m => m.slice(0, -1));
+      setInput(txt);
+      setError(true);
+    } finally {
       setTyping(false);
-      setMsgs(m => [...m, { role: "ai", text: replyLang === "ur"
-        ? "کنیکشن میں مسئلہ آیا، دوبارہ کوشش کریں۔"
-        : replyLang === "roman-ur"
-        ? "Connection mein masla aya, dobara try karein."
-        : "Connection issue. Please try again." }]);
     }
   };
 
@@ -78,9 +90,9 @@ const InlineChat = ({ contextHistory = [], replyLang = "en", placeholder, lang =
     : "Ask follow-up questions";
 
   return (
-    <div style={{ marginTop: 28 }}>
+    <div style={{ marginTop: standalone ? 16 : 28 }}>
       {/* Simple divider */}
-      <div style={{ position: "relative", marginBottom: 16 }}>
+      {!standalone && <div style={{ position: "relative", marginBottom: 16 }}>
         <div style={{ borderTop: "1.5px dashed #D1D5DB" }} />
         <span style={{
           position: "absolute", top: -10, left: 0,
@@ -88,13 +100,13 @@ const InlineChat = ({ contextHistory = [], replyLang = "en", placeholder, lang =
           fontSize: 11, color: "#9CA3AF", fontWeight: 700,
           textTransform: "uppercase", letterSpacing: "0.07em"
         }}>{dividerLabel}</span>
-      </div>
+      </div>}
 
       {/* Messages — only shown after first message */}
       {(msgs.length > 0 || typing) && (
-        <div style={{
+        <div role="log" aria-live="polite" style={{
           padding: "14px 14px", display: "flex", flexDirection: "column", gap: 10,
-          maxHeight: 340, overflowY: "auto", background: "#F8FAFB",
+          maxHeight: standalone ? "min(55vh, 620px)" : 340, overflowY: "auto", background: "#F8FAFB",
           scrollbarWidth: "thin", scrollbarColor: "#D1D5DB transparent"
         }}>
           {msgs.map((m, i) => {
@@ -115,6 +127,7 @@ const InlineChat = ({ contextHistory = [], replyLang = "en", placeholder, lang =
                   maxWidth: "85%", wordBreak: "break-word"
                 }}>
                   {isAI ? renderMd(m.text) : m.text}
+                  {isAI && Array.isArray(m.laws) && <LegalReferences laws={m.laws} lang={m.lang} />}
                 </div>
               </div>
             );
@@ -131,10 +144,14 @@ const InlineChat = ({ contextHistory = [], replyLang = "en", placeholder, lang =
         </div>
       )}
 
+      {error && <p role="alert" style={{ color: "#B91C1C" }}>{t("chat.error")}</p>}
+
       {/* Input */}
       <div style={{ display: "flex", gap: 8, alignItems: "flex-end", marginTop: msgs.length > 0 || typing ? 10 : 0 }}>
         <textarea
+          ref={inputRef}
           rows={1}
+          aria-label={placeholder}
           placeholder={placeholder}
           value={input}
           disabled={typing}
@@ -143,7 +160,7 @@ const InlineChat = ({ contextHistory = [], replyLang = "en", placeholder, lang =
             e.target.style.height = "auto";
             e.target.style.height = Math.min(e.target.scrollHeight, 90) + "px";
           }}
-          onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); } }}
+          onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); send(); } }}
           style={{
             flex: 1, resize: "none", border: "1.5px solid #E5E7EB", borderRadius: 10,
             padding: "8px 12px", fontSize: 13.5, fontFamily: "inherit", outline: "none",
@@ -154,7 +171,7 @@ const InlineChat = ({ contextHistory = [], replyLang = "en", placeholder, lang =
           onFocus={e => { e.target.style.borderColor = "#0E7A45"; }}
           onBlur={e => { e.target.style.borderColor = "#E5E7EB"; }}
         />
-        <button onClick={send} disabled={!input.trim() || typing} style={{
+        <button type="button" aria-label={t("chat.send")} onClick={send} disabled={!input.trim() || typing} style={{
           width: 38, height: 38, borderRadius: 10, border: "none", flexShrink: 0,
           background: input.trim() && !typing ? "#0E7A45" : "#D1D5DB",
           cursor: input.trim() && !typing ? "pointer" : "default",

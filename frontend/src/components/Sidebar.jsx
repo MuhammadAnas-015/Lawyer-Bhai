@@ -3,11 +3,10 @@ import { useT } from "../utils/i18n.jsx";
 
 const NAV_ITEMS = [
   { id: "home",        icon: "home",      key: "nav.home" },
-  { id: "legal-guide", icon: "book-open", key: "nav.legalGuide" },
+  { id: "chat",        icon: "chat",      key: "nav.chat" },
   { id: "docs",        icon: "file-text", key: "nav.documents" },
   { id: "lawbook",     icon: "book",      key: "nav.lawBook" },
   { id: "my-cases",    icon: "briefcase", key: "nav.myCases" },
-  { id: "find-vakeel", icon: "users",     key: "nav.findVakeel" },
 ];
 
 const Sidebar = ({ active, onSelect }) => {
@@ -17,6 +16,8 @@ const Sidebar = ({ active, onSelect }) => {
       {NAV_ITEMS.map(({ id, icon, key }) => (
         <button
           key={id}
+          type="button"
+          aria-current={active === id ? "page" : undefined}
           className={`side-item${active === id ? " is-active" : ""}`}
           onClick={() => onSelect(id)}
         >

@@ -6,11 +6,10 @@ import { createContext, useContext } from "react";
 export const STRINGS = {
   // ── Sidebar ──
   "nav.home":        { en: "Home",        ur: "ہوم" },
-  "nav.legalGuide":  { en: "Legal Guide", ur: "قانونی رہنمائی" },
+  "nav.chat":        { en: "Chat", ur: "گفتگو" },
   "nav.documents":   { en: "Documents",   ur: "دستاویزات" },
   "nav.lawBook":     { en: "Law Book",    ur: "قانون کی کتاب" },
   "nav.myCases":     { en: "My Cases",    ur: "میرے کیسز" },
-  "nav.findVakeel":  { en: "Find Vakeel", ur: "وکیل ڈھونڈیں" },
 
   // ── TopBar dropdown ──
   "menu.profile":   { en: "My Profile", ur: "میری پروفائل" },
@@ -19,12 +18,11 @@ export const STRINGS = {
 
   // ── Home ──
   "home.greeting":   { en: "Assalam-o-Alaikum", ur: "السلام علیکم" },
-  "home.subtitle":   { en: "Pakistan's most trusted AI legal assistant — at your service", ur: "پاکستان کا سب سے قابل اعتماد AI قانونی معاون — آپ کی خدمت میں" },
-  "home.docTitle":   { en: "Document Upload", ur: "دستاویز اپلوڈ کریں" },
+  "home.subtitle":   { en: "Discuss a legal issue or upload a document to review.", ur: "اپنا قانونی مسئلہ بیان کریں یا جائزے کے لیے دستاویز اپلوڈ کریں۔" },
+  "home.docTitle":   { en: "Upload a Document", ur: "دستاویز اپلوڈ کریں" },
   "home.docDesc":    { en: "Upload a contract or document — AI will explain risks, clauses & summary", ur: "کنٹریکٹ یا دستاویز اپلوڈ کریں — AI رسک، شقیں اور خلاصہ بتائے گا" },
-  "home.guideTitle": { en: "Legal Guide", ur: "قانونی رہنمائی" },
-  "home.guideDesc":  { en: "Ask your problem — Lawyer Bhai AI answers per Pakistani law", ur: "اپنا مسئلہ پوچھیں — لائر بھائی AI پاکستانی قانون کے مطابق جواب دے گا" },
-  "home.mashwara":   { en: "Advice", ur: "مشورہ" },
+  "home.chatTitle":  { en: "Continue with Chat", ur: "گفتگو جاری رکھیں" },
+  "home.chatDesc":   { en: "Describe your situation and ask follow-up questions.", ur: "اپنی صورتحال بیان کریں اور مزید سوال پوچھیں۔" },
 
   // ── Legal Guide ──
   "lg.title":       { en: "Legal Guide — Advice", ur: "قانونی رہنمائی — مشورہ" },
@@ -46,6 +44,7 @@ export const STRINGS = {
   "docs.title":     { en: "Document Analysis", ur: "دستاویز کا تجزیہ" },
   "docs.upload":    { en: "Upload Document", ur: "دستاویز اپلوڈ کریں" },
   "docs.uploadDesc":{ en: "Drop a PDF or image — OCR + AI will analyze it", ur: "PDF یا تصویر ڈراپ کریں — OCR + AI تجزیہ کرے گا" },
+  "docs.readError": { en: "The document could not be read. Try another file or try again.", ur: "دستاویز پڑھی نہیں جا سکی۔ دوسری فائل منتخب کریں یا دوبارہ کوشش کریں۔" },
   "docs.selectFile":{ en: "Select File", ur: "فائل منتخب کریں" },
   "docs.processing":{ en: "Processing document — OCR + AI analysis…", ur: "دستاویز پر کام جاری — OCR + AI تجزیہ…" },
   "docs.newDoc":    { en: "New Document", ur: "نئی دستاویز" },
@@ -131,6 +130,10 @@ export const STRINGS = {
   "set.pwChanged": { en: "Password changed!", ur: "پاس ورڈ تبدیل ہو گیا!" },
 
   // ── Floating Chat (LawyerGPT) ──
+  "chat.title":   { en: "Lawyer Bhai Chat", ur: "لائر بھائی سے گفتگو" },
+  "chat.intro":   { en: "Describe what happened. Include the province and relevant dates if you know them.", ur: "بتائیں کیا ہوا۔ اگر معلوم ہو تو صوبہ اور متعلقہ تاریخیں بھی لکھیں۔" },
+  "chat.send":    { en: "Send message", ur: "پیغام بھیجیں" },
+  "chat.error":   { en: "Could not send the message. Please try again.", ur: "پیغام نہیں بھیجا جا سکا۔ دوبارہ کوشش کریں۔" },
   "chat.name":   { en: "Lawyer Bhai AI", ur: "لائر بھائی AI" },
   "chat.status": { en: "Online — Pakistani Law Expert", ur: "آن لائن — پاکستانی قانون ماہر" },
   "chat.greeting": { en: "Assalam-o-Alaikum! I am Lawyer Bhai AI. Ask any legal question — I'll help! 👋", ur: "السلام علیکم! میں لائر بھائی AI ہوں۔ کوئی بھی قانونی سوال پوچھیں — میں مدد کروں گا! 👋" },

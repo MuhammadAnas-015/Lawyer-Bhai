@@ -1,6 +1,11 @@
 const Icon = ({ name, size = 22, color = "currentColor", strokeWidth = 1.75, style }) => {
   const p = { width: size, height: size, viewBox: "0 0 24 24", fill: "none", stroke: color, strokeWidth, strokeLinecap: "round", strokeLinejoin: "round", style };
   switch (name) {
+    case "panel":         return <svg {...p}><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16M5.8 8h.6M5.8 11h.6"/></svg>;
+    case "plus":          return <svg {...p}><path d="M12 5v14M5 12h14"/></svg>;
+    case "edit":          return <svg {...p}><path d="M12 20h9M16 4a2 2 0 0 1 3 3L9 17l-4 1 1-4Z"/></svg>;
+    case "trash":         return <svg {...p}><path d="M4 7h16M9 7V4h6v3m3 0-1 13H7L6 7m4 4v5m4-5v5"/></svg>;
+    case "arrow-up":      return <svg {...p}><path d="M12 19V5m-5 5 5-5 5 5"/></svg>;
     case "home":          return <svg {...p}><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>;
     case "book-open":     return <svg {...p}><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>;
     case "file-text":     return <svg {...p}><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M8 13h8"/><path d="M8 17h5"/></svg>;

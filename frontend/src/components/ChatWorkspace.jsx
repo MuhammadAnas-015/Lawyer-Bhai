@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { api } from "../utils/api";
 import { auth } from "../utils/supabase";
 import { createChat, deleteChat, listChats, readChat, updateChat } from "../utils/chatHistory";
@@ -32,7 +32,8 @@ export default function ChatWorkspace({ active, lang }) {
   const locked = useRef(false);
   const composer = useRef(null);
   const dialog = useRef(null);
-  const end = useRef(null);
+  const transcript = useRef(null);
+  const drawer = useRef(null);
   const messages = current?.messages ?? [];
 
   async function loadHistory(offset = 0) {
@@ -52,9 +53,21 @@ export default function ChatWorkspace({ active, lang }) {
   }
 
   useEffect(() => { loadHistory(); }, []);
-  useEffect(() => {
-    if (active) end.current?.scrollIntoView({ block: "nearest" });
+  useLayoutEffect(() => {
+    if (!active || !transcript.current) return;
+    transcript.current.scrollTop = transcript.current.scrollHeight;
   }, [active, current, pending]);
+  useLayoutEffect(() => {
+    const input = composer.current;
+    if (!active || !input) return;
+    input.style.height = "auto";
+    input.style.height = Math.min(input.scrollHeight, 136) + "px";
+  }, [active, draft]);
+  useEffect(() => {
+    const panel = drawer.current;
+    if (historyOpen && active && panel && !panel.open) panel.showModal();
+    if ((!historyOpen || !active) && panel?.open) panel.close();
+  }, [historyOpen, active]);
   useEffect(() => {
     if (action && !dialog.current?.open) dialog.current?.showModal();
   }, [action]);
@@ -87,7 +100,7 @@ export default function ChatWorkspace({ active, lang }) {
     setDraft("");
     setError(null);
     setHistoryOpen(false);
-    composer.current?.focus();
+    requestAnimationFrame(() => composer.current?.focus({ preventScroll: true }));
   }
 
   function openChat(id) {
@@ -180,14 +193,11 @@ export default function ChatWorkspace({ active, lang }) {
     }, "workspace.changeError");
   }
 
-  return (
-    <section className="chat-workspace" aria-label={t("chat.title")}>
-      <aside id="conversation-history" className={"chat-history" + (historyOpen ? " is-open" : "")}
-        aria-label={t("workspace.history")}>
+  const historyContent = (
+    <>
         <button className="chat-new" type="button" disabled={busy} onClick={newChat}>
-          <span aria-hidden="true">＋</span> {t("workspace.new")}
+          <Icon name="plus" size={18} /> {t("workspace.new")}
         </button>
-        <h2>{t("workspace.history")}</h2>
         {loadingHistory && !history.length && <p role="status">{t("workspace.loading")}</p>}
         {historyError && <button className="chat-history-more" type="button"
           onClick={() => loadHistory()}>{t("workspace.retryHistory")}</button>}
@@ -203,52 +213,80 @@ export default function ChatWorkspace({ active, lang }) {
         </ul>
         {page.more && <button type="button" className="chat-history-more"
           disabled={loadingHistory || busy} onClick={() => loadHistory(page.next)}>{t("workspace.more")}</button>}
+    </>
+  );
+
+  return (
+    <section className="chat-workspace" aria-label={t("chat.title")}>
+      <aside className="chat-history chat-history-desktop" aria-label={t("workspace.history")}>
+        <h2>{t("workspace.history")}</h2>
+        {historyContent}
       </aside>
+      <dialog ref={drawer} id="conversation-history" className="chat-history-drawer"
+        aria-labelledby="chat-history-drawer-title" onClose={() => setHistoryOpen(false)}
+        onClick={event => { if (event.target === event.currentTarget) drawer.current?.close(); }}>
+        <div className="chat-history chat-history-inner">
+          <header>
+            <h2 id="chat-history-drawer-title">{t("workspace.history")}</h2>
+            <button className="chat-icon-button" type="button" onClick={() => drawer.current?.close()}
+              aria-label={t("workspace.closeHistory")}><Icon name="x" size={21} /></button>
+          </header>
+          {historyContent}
+        </div>
+      </dialog>
 
       <div className="chat-thread">
         <header className="chat-thread-header">
           <div className="chat-thread-label">
-            <button className="chat-history-toggle" type="button" aria-controls="conversation-history"
+            <button className="chat-icon-button chat-history-toggle" type="button" aria-controls="conversation-history"
+              aria-label={t("workspace.history")} title={t("workspace.history")}
               aria-expanded={historyOpen} onClick={() => setHistoryOpen(open => !open)}>
-              <Icon name="chat" size={17} /> {t("workspace.history")}
+              <Icon name="panel" size={21} />
             </button>
             <h1 dir="auto">{current?.title || t("chat.title")}</h1>
           </div>
-          {current && <div className="chat-thread-actions">
-            <button type="button" disabled={busy} onClick={() => { setTitle(current.title); setError(null); setAction("rename"); }}>{t("workspace.rename")}</button>
-            <button type="button" disabled={busy} onClick={() => { setError(null); setAction("delete"); }}>{t("workspace.delete")}</button>
-          </div>}
+          <div className="chat-thread-actions">
+            <button type="button" className="chat-icon-button chat-start-mobile" disabled={busy} onClick={newChat}
+              aria-label={t("workspace.new")} title={t("workspace.new")}><Icon name="plus" size={21} /></button>
+            {current && <>
+              <button type="button" className="chat-icon-button" disabled={busy}
+                aria-label={t("workspace.rename")} title={t("workspace.rename")}
+                onClick={() => { setTitle(current.title); setError(null); setAction("rename"); }}><Icon name="edit" size={18} /></button>
+              <button type="button" className="chat-icon-button" disabled={busy}
+                aria-label={t("workspace.delete")} title={t("workspace.delete")}
+                onClick={() => { setError(null); setAction("delete"); }}><Icon name="trash" size={18} /></button>
+            </>}
+          </div>
         </header>
 
-        <div className="chat-transcript" role="log" aria-live="polite" aria-label={t("workspace.transcript")}>
+        <div ref={transcript} className="chat-transcript" role="log" aria-live="polite" aria-label={t("workspace.transcript")}>
           {!messages.length && !pending && <div className="chat-welcome">
             <span className="chat-brand-mark"><Icon name="shield" size={25} /></span>
             <h2>{t("workspace.welcome")}</h2>
             <p>{t("chat.intro")}</p>
           </div>}
           {messages.map((message, index) => message.role === "user" ? (
-            <div className="chat-question" key={index} dir="auto">{message.content}</div>
+            <div className="chat-question" key={index}><div dir="auto">{message.content}</div></div>
           ) : (
             <ChatReply key={index} message={message} onSources={setSources} />
           ))}
           {pending && <>
-            <div className="chat-question" dir="auto">{pending}</div>
+            <div className="chat-question"><div dir="auto">{pending}</div></div>
             <p className="chat-thinking" role="status">{t("workspace.thinking")}</p>
           </>}
-          <div ref={end} />
         </div>
 
         <form className="chat-composer" onSubmit={submit}>
           {error && !action && <p className="chat-error" role="alert">{t(error)}</p>}
           <div className="chat-compose-field">
-            <textarea ref={composer} rows={2} dir="auto" value={draft} disabled={busy}
+            <textarea ref={composer} rows={1} dir="auto" value={draft} disabled={busy}
               aria-label={t("chat.placeholder")} placeholder={t("chat.placeholder")}
               onChange={event => setDraft(event.target.value)}
               onKeyDown={event => {
                 if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) submit(event);
               }} />
             <button className="chat-send" type="submit" aria-label={t("chat.send")} disabled={busy || !draft.trim()}>
-              <Icon name="send" size={19} />
+              <Icon name="arrow-up" size={21} />
             </button>
           </div>
         </form>

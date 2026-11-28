@@ -18,6 +18,7 @@ export const STRINGS = {
   "answer.empty": { en: "A usable reply was unavailable. Please rephrase your question.", ur: "قابل استعمال جواب دستیاب نہیں ہوا۔ اپنا سوال دوسرے انداز میں پوچھیں۔" },
 
   "workspace.new": { en: "New chat", ur: "نئی گفتگو" },
+  "workspace.closeHistory": { en: "Close chat history", ur: "گفتگو کی تاریخ بند کریں" },
   "workspace.history": { en: "Chat history", ur: "گفتگو کی تاریخ" },
   "workspace.loading": { en: "Loading chats…", ur: "گفتگو لوڈ ہو رہی ہے…" },
   "workspace.retryHistory": { en: "Could not load chats. Retry", ur: "گفتگو لوڈ نہیں ہوئی۔ دوبارہ کوشش کریں" },

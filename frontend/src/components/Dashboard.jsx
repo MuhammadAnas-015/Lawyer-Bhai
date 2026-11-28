@@ -1,4 +1,4 @@
-import { lazy, Suspense, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import TopBar from "./TopBar";
 import Sidebar from "./Sidebar";
 import HomeTab from "./HomeTab";
@@ -21,6 +21,39 @@ const Loader = () => (
 const Dashboard = ({ lang, setLang, onSignOut, user }) => {
   const [activeNav, setActiveNav] = useState("home");
   const [chatOpened, setChatOpened] = useState(false);
+  const app = useRef(null);
+
+  useEffect(() => {
+    const viewport = window.visualViewport;
+    const wrapper = app.current;
+    if (activeNav !== "chat" || !viewport || !wrapper) return;
+
+    const mobile = window.matchMedia("(max-width: 768px)");
+    const updateViewport = () => {
+      if (mobile.matches && Math.abs(viewport.scale - 1) < 0.05) {
+        wrapper.style.setProperty("--chat-viewport-height", `${viewport.height}px`);
+        wrapper.style.setProperty("--chat-viewport-top", `${viewport.offsetTop}px`);
+        wrapper.toggleAttribute("data-chat-keyboard", window.innerHeight - viewport.height > 120);
+      } else {
+        wrapper.style.removeProperty("--chat-viewport-height");
+        wrapper.style.removeProperty("--chat-viewport-top");
+        wrapper.removeAttribute("data-chat-keyboard");
+      }
+    };
+
+    updateViewport();
+    viewport.addEventListener("resize", updateViewport);
+    viewport.addEventListener("scroll", updateViewport);
+    mobile.addEventListener("change", updateViewport);
+    return () => {
+      viewport.removeEventListener("resize", updateViewport);
+      viewport.removeEventListener("scroll", updateViewport);
+      mobile.removeEventListener("change", updateViewport);
+      wrapper.style.removeProperty("--chat-viewport-height");
+      wrapper.style.removeProperty("--chat-viewport-top");
+      wrapper.removeAttribute("data-chat-keyboard");
+    };
+  }, [activeNav]);
   const navigate = (page) => {
     if (page === "chat") setChatOpened(true);
     setActiveNav(page);
@@ -43,7 +76,7 @@ const Dashboard = ({ lang, setLang, onSignOut, user }) => {
 
   return (
     <LangProvider lang={lang}>
-      <div className={`app${isUr ? " is-rtl" : ""}`} dir={isUr ? "rtl" : "ltr"}>
+      <div ref={app} className={`app${isUr ? " is-rtl" : ""}${activeNav === "chat" ? " is-chat" : ""}`} dir={isUr ? "rtl" : "ltr"}>
         <TopBar lang={lang} setLang={setLang} onSignOut={onSignOut}
           onProfile={() => setActiveNav("profile")}
           onSettings={() => setActiveNav("settings")} user={user} />

@@ -4,7 +4,7 @@ Pakistan ka AI Legal Assistant — bilingual (English/Urdu) legal guidance, docu
 
 ## Features
 - 🤖 **LawyerGPT** — AI legal chat assistant
-- 📋 **Legal Guide** — apna masla likho, relevant Pakistani laws + win probability
+- 📋 **Legal Guide** — apna masla likho, possible Pakistani law references aur agla qadam
 - 📄 **Document Analysis** — PDF/image upload → OCR + legal analysis
 - 📖 **Law Book** — 1000+ Pakistani laws (PPC, Constitution, Family, Property...)
 - 💼 **My Cases** — case tracking

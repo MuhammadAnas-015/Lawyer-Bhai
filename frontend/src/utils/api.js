@@ -10,11 +10,11 @@ export const api = {
     if (!res.ok) throw new Error("API error");
     return res.json();
   },
-  chat: async (message, history = [], replyLang = "en") => {
+  chat: async (message, history = [], replyLang = "en", documentContext = false) => {
     const res = await fetch(`${API_BASE}/chat`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ message, history, reply_lang: replyLang }),
+      body: JSON.stringify({ message, history, reply_lang: replyLang, document_context: documentContext }),
     });
     if (!res.ok) throw new Error("API error");
     return res.json();

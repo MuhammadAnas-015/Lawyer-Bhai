@@ -71,7 +71,7 @@ const InlineChat = ({ contextHistory = [], replyLang = "en", placeholder, lang =
       ];
       const recentMessages = [txt, ...msgs.filter(m => m.role === "user").slice(-2).map(m => m.text)].join(" ");
       const responseLang = standalone ? (lang === "ur" ? "ur" : detectTextLang(recentMessages)) : replyLang;
-      const data = await api.chat(txt, history, responseLang);
+      const data = await api.chat(txt, history, responseLang, !standalone);
       if (typeof data.reply !== "string" || !data.reply.trim()) throw new Error("Empty reply");
       setMsgs(m => [...m, { role: "ai", text: data.reply, laws: data.matched_laws, lang: responseLang }]);
     } catch {

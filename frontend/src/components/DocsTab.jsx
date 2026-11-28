@@ -48,7 +48,7 @@ const DocsTab = ({ lang }) => {
     const docPrompt = `Please analyze this legal document and tell me: what type of document it is, what legal rights or obligations it creates, any red flags or issues you notice, and what the person holding this document should know or do.\n\nDocument content:\n${extractedText.slice(0, 2000)}`;
 
     try {
-      const data = await api.chat(docPrompt, [], detectedLang);
+      const data = await api.chat(docPrompt, [], detectedLang, true);
       setAiAnalysis(data.reply);
       setChatContext([
         { role: "user", content: docPrompt },

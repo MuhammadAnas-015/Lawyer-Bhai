@@ -3,9 +3,9 @@ import { api } from "../utils/api";
 import { auth } from "../utils/supabase";
 import { createChat, deleteChat, listChats, readChat, updateChat } from "../utils/chatHistory";
 import { detectTextLang, useT } from "../utils/i18n.jsx";
-import { renderMd } from "../utils/renderMd.jsx";
+import { cleanAnswer, saveReferences } from "../utils/chatAnswer";
 import Icon from "./Icon";
-import LegalReferences from "./LegalReferences";
+import ChatAnswerCard, { SourceViewer } from "./ChatAnswerCard";
 import "./ChatWorkspace.css";
 
 function chatTitle(text) {
@@ -30,6 +30,7 @@ export default function ChatWorkspace({ active, lang }) {
   const [error, setError] = useState(null);
   const [action, setAction] = useState(null);
   const [title, setTitle] = useState("");
+  const [sources, setSources] = useState(null);
   const locked = useRef(false);
   const composer = useRef(null);
   const dialog = useRef(null);
@@ -113,6 +114,14 @@ export default function ChatWorkspace({ active, lang }) {
     await loadHistory();
   }
 
+  function prepareNextStep(message, index) {
+    const question = messages.slice(0, index).reverse().find(item => item.role === "user");
+    const context = question?.content ? "\n\n" + t("answer.context") + " " + question.content : "";
+    const nextStep = t(message.lang === "roman-ur" ? "answer.promptRoman" : "answer.prompt") + context;
+    setDraft(previous => previous.trim() ? previous.trimEnd() + "\n\n" + nextStep : nextStep);
+    composer.current?.focus();
+  }
+
   function submit(event) {
     event?.preventDefault();
     const content = draft.trim();
@@ -125,17 +134,22 @@ export default function ChatWorkspace({ active, lang }) {
         const recentQuestions = [content, ...messages.filter(message => message.role === "user")
           .slice(-2).map(message => message.content)].join(" ");
         const replyLang = lang === "ur" ? "ur" : detectTextLang(recentQuestions);
-        const historyForModel = messages.slice(-8).map(({ role, content }) => ({ role, content }));
+        const historyForModel = messages.slice(-8).map(({ role, content }) => ({
+          role, content: role === "assistant" ? cleanAnswer(content) : content,
+        })).filter(message => message.content);
         const reply = await api.chat(content, historyForModel, replyLang);
         if (typeof reply.reply !== "string" || !reply.reply.trim()) throw new Error("Missing reply");
         const stillSignedIn = await auth.getSession();
         if (stillSignedIn?.user.id !== session.user.id) throw new Error("Session changed");
-        const laws = Array.isArray(reply.matched_laws) ? reply.matched_laws.map(law => ({
-          act_name: law.act_name, section_num: law.section_num, title: law.title, catalog_source: law.catalog_source,
-        })) : [];
+        const laws = saveReferences(reply.matched_laws);
+        const answer = cleanAnswer(reply.reply);
+        if (!answer) {
+          setError("answer.empty");
+          return;
+        }
         const next = [...messages,
           { role: "user", content },
-          { role: "assistant", content: reply.reply, lang: replyLang, laws },
+          { role: "assistant", content: answer, lang: replyLang, laws },
         ];
         let saved;
         try {
@@ -231,11 +245,8 @@ export default function ChatWorkspace({ active, lang }) {
           {messages.map((message, index) => message.role === "user" ? (
             <div className="chat-question" key={index} dir="auto">{message.content}</div>
           ) : (
-            <article className="chat-answer" key={index}>
-              <div className="chat-answer-label"><Icon name="shield" size={16} /> {t("chat.name")}</div>
-              <div dir="auto">{renderMd(message.content)}</div>
-              {Boolean(message.laws?.length) && <LegalReferences laws={message.laws} lang={message.lang} />}
-            </article>
+            <ChatAnswerCard key={index} message={message} busy={busy}
+              onPrepare={() => prepareNextStep(message, index)} onSources={setSources} />
           ))}
           {pending && <>
             <div className="chat-question" dir="auto">{pending}</div>
@@ -260,6 +271,7 @@ export default function ChatWorkspace({ active, lang }) {
         </form>
       </div>
 
+      {sources && <SourceViewer sources={sources} close={() => setSources(null)} />}
       {action && <dialog ref={dialog} className="chat-dialog" aria-labelledby="chat-dialog-title"
         onCancel={event => { event.preventDefault(); if (!busy) setAction(null); }}>
         <form onSubmit={submitAction}>

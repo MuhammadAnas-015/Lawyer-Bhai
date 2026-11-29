@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { ArrowDownToLine, ArrowLeft, ArrowRight, ArrowUp, FileText, Pencil } from "lucide-react";
 import { api } from "../utils/api";
-import { documentPrompt, filledFields, readDraftReply, templateText, TEMPLATES } from "../utils/documentBuilder";
+import { documentLines, documentPrompt, filledFields, readDraftReply, templateText, TEMPLATES } from "../utils/documentBuilder";
+import { documentRows } from "../utils/documentLayouts.js";
 import { useT } from "../utils/i18n.jsx";
 import "./DocumentBuilder.css";
 
@@ -9,21 +10,30 @@ const GROUPS = ["all", "property", "work", "family", "personal"];
 const NEW_SESSION = { turns: [], mode: "ai", answers: {}, draft: "", title: "" };
 const templateName = (item, lang) => lang === "ur" ? item.ur : item.en;
 
+function DocumentSheet({ title, body, label, compact = false }) {
+  const Surface = compact ? "span" : "article";
+  const Title = compact ? "span" : "h2";
+  const Header = compact ? "span" : "header";
+  const Heading = compact ? "span" : "h3";
+  const Paragraph = compact ? "span" : "p";
+  return (
+    <Surface className="builder-sheet">
+      <Header className="builder-sheet-header">
+        <span>{label}</span>
+        <Title className="builder-sheet-title" dir="auto">{title}</Title>
+      </Header>
+      {documentRows(documentLines(title, body).join("\n")).map(({ type, text }, index) => type === "heading"
+        ? <Heading className="builder-sheet-heading" key={index} dir="auto">{text}</Heading>
+        : type === "body" && <Paragraph className="builder-sheet-body" key={index} dir="auto">{text}</Paragraph>)}
+    </Surface>
+  );
+}
+
 function PaperPreview({ item, lang, t }) {
   return (
-    <div className={["builder-preview", "builder-preview--" + item.group, item.id === "rent" ? "builder-preview--stamp" : ""].join(" ")} aria-hidden="true">
-      <div className="builder-paper">
-        <div className="builder-paper-masthead">
-          <span>{item.id === "rent" ? "Rs. 50" : t("builder.previewLabel")}</span>
-        </div>
-        <div className="builder-paper-name">{templateName(item, lang)}</div>
-        <div className="builder-paper-fields">
-          {item.fields.slice(0, 4).map(field => <div key={field}>{field}<i /></div>)}
-        </div>
-        <div className="builder-paper-signatures"><i /><i /></div>
-        <div className="builder-paper-mark">{t("builder.sample")}</div>
-      </div>
-    </div>
+    <span className={"builder-preview builder-preview--" + item.group} aria-hidden="true">
+      <DocumentSheet title={templateName(item, lang)} body={templateText(item, {}, lang)} label={t("builder.sample")} compact />
+    </span>
   );
 }
 
@@ -80,6 +90,7 @@ function DraftRoom({ item, lang, t, session, onChange, onBack }) {
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
   const [editing, setEditing] = useState(false);
+  const [editingText, setEditingText] = useState(false);
   const [exporting, setExporting] = useState("");
   const [exportError, setExportError] = useState(false);
   const heading = useRef(null);
@@ -99,7 +110,7 @@ function DraftRoom({ item, lang, t, session, onChange, onBack }) {
 
   function showEditor() {
     setEditing(true);
-    requestAnimationFrame(() => editor.current?.focus());
+
   }
 
   function closeEditor() {
@@ -139,7 +150,7 @@ function DraftRoom({ item, lang, t, session, onChange, onBack }) {
     setBusy(true);
     try {
       const reply = await api.chat(documentPrompt(item, message, draft, lang), turns.slice(-8), lang, true);
-      const generated = readDraftReply(reply);
+      const generated = readDraftReply(reply, item, lang);
       onChange({
         turns: [...next, { role: "assistant", content: generated.message }],
         ...(generated.draft ? { draft: generated.draft } : {}),
@@ -208,10 +219,20 @@ function DraftRoom({ item, lang, t, session, onChange, onBack }) {
             </button>
           </div>
           <div className="builder-edit-page">
-            <label htmlFor="builder-filename">{t("builder.filename")}</label>
-            <input id="builder-filename" dir="auto" value={title} maxLength={100} onChange={event => onChange({ title: event.target.value })} />
-            <label htmlFor="builder-draft">{t("builder.draft")}</label>
-            <textarea id="builder-draft" dir="auto" ref={editor} maxLength={20000} value={draft} onChange={event => onChange({ draft: event.target.value })} />
+            <div className="builder-view-toggle">
+              <button type="button" className="builder-secondary" aria-pressed={!editingText} onClick={() => setEditingText(false)}>{t("builder.previewDraft")}</button>
+              <button type="button" className="builder-secondary" aria-pressed={editingText} onClick={() => {
+                setEditingText(true);
+                requestAnimationFrame(() => editor.current?.focus());
+              }}>{t("builder.editText")}</button>
+            </div>
+            {editingText ? <>
+              <label htmlFor="builder-filename">{t("builder.filename")}</label>
+              <input id="builder-filename" dir="auto" value={title} maxLength={100} onChange={event => onChange({ title: event.target.value })} />
+              <label htmlFor="builder-draft">{t("builder.draft")}</label>
+              <p className="builder-edit-help">{t("builder.headingHelp")}</p>
+              <textarea id="builder-draft" dir="auto" ref={editor} maxLength={20000} value={draft} onChange={event => onChange({ draft: event.target.value })} />
+            </> : <DocumentSheet title={title.trim() || templateName(item, lang)} body={draft} label={t("builder.draftLabel")} />}
             {exportError && <p role="status">{t("builder.downloadError")}</p>}
           </div>
         </div>

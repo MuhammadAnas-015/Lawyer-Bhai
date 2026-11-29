@@ -1,51 +1,70 @@
 import { jsPDF } from "jspdf";
 import { documentFilename, documentLines } from "./documentBuilder.js";
 
+import { documentRows } from "./documentLayouts.js";
+
 const WIDTH = 595.28;
 const HEIGHT = 841.89;
 const MARGIN = 53;
 const FOOTER = HEIGHT - 32;
 
-function writePages(title, lines, draw, nextPage) {
+function writePages(title, rows, draw, nextPage) {
   let page = 1;
-  let y = MARGIN + 18;
+  let y = MARGIN + 10;
   function newPage() {
     draw.footer(page++);
     nextPage();
     y = MARGIN + 14;
   }
 
-  for (const line of draw.wrap(title, true)) {
+  draw.line("DRAFT", y, "label");
+  y += 26;
+  for (const line of draw.wrap(title, "title")) {
     if (y >= HEIGHT - MARGIN) newPage();
-    draw.line(line, y, true);
-    y += 24;
+    draw.line(line, y, "title");
+    y += 25;
   }
-  y += 13;
-  for (const paragraph of lines) {
-    for (const line of draw.wrap(paragraph, false)) {
+  draw.rule(y - 9);
+  y += 9;
+  for (const { type, text } of rows) {
+    if (type === "space") {
+      y += 6;
+      continue;
+    }
+    const wrap = draw.wrap(text, type);
+    if (type === "heading" && y + (wrap.length + 1) * 17 >= HEIGHT - MARGIN) newPage();
+    for (const line of wrap) {
       if (y >= HEIGHT - MARGIN) newPage();
-      if (line) draw.line(line, y, false);
-      y += line ? 17 : 10;
+      draw.line(line, y, type);
+      y += 17;
     }
   }
   draw.footer(page);
 }
 
 function writeLatin(pdf, title, lines) {
-  function font(isTitle) {
-    pdf.setFont("helvetica", isTitle ? "bold" : "normal");
-    pdf.setFontSize(isTitle ? 19 : 11);
+  function font(type) {
+    pdf.setFont("times", type === "body" ? "normal" : "bold");
+    pdf.setFontSize(type === "title" ? 21 : type === "label" ? 9 : 12);
   }
 
   writePages(title, lines, {
-    wrap(text, isTitle) {
-      font(isTitle);
-      return text ? pdf.splitTextToSize(text, WIDTH - 2 * MARGIN) : [""];
+    wrap(text, type) {
+      font(type);
+      return pdf.splitTextToSize(text, WIDTH - 2 * MARGIN);
     },
-    line(text, y, isTitle) {
-      font(isTitle);
+    line(text, y, type) {
+      font(type);
       pdf.setTextColor(26, 40, 34);
-      pdf.text(text, MARGIN, y);
+      if (type === "title" || type === "label") {
+        pdf.text(text, WIDTH / 2, y, { align: "center" });
+      } else {
+        pdf.text(text, MARGIN, y);
+      }
+    },
+    rule(y) {
+      pdf.setDrawColor(173, 188, 180);
+      pdf.line(MARGIN, y, WIDTH - MARGIN, y);
     },
     footer(page) {
       pdf.setFontSize(9);
@@ -69,14 +88,14 @@ function writeUnicode(pdf, title, lines) {
     drawing.fillRect(0, 0, WIDTH + 1, HEIGHT + 1);
   }
 
-  function style(isTitle) {
-    drawing.font = (isTitle ? "bold 19px" : "13px") + ' "Noto Sans Arabic", "Segoe UI", Arial, sans-serif';
+  function style(type) {
+    drawing.font = (type === "title" ? "bold 21px" : type === "label" ? "bold 9px" : type === "heading" ? "bold 13px" : "13px") + ' "Noto Sans Arabic", "Segoe UI", Arial, sans-serif';
     drawing.fillStyle = "#1a2822";
   }
 
-  function wrap(text, isTitle) {
+  function wrap(text, type) {
     if (!text) return [""];
-    style(isTitle);
+    style(type);
     const width = WIDTH - 2 * MARGIN;
     const result = [];
     let line = "";
@@ -104,12 +123,20 @@ function writeUnicode(pdf, title, lines) {
   try {
     writePages(title, lines, {
       wrap,
-      line(text, y, isTitle) {
-        style(isTitle);
+      line(text, y, type) {
+        style(type);
         const rtl = /^\P{L}*[\p{Script=Arabic}\p{Script=Hebrew}]/u.test(text);
         drawing.direction = rtl ? "rtl" : "ltr";
-        drawing.textAlign = rtl ? "right" : "left";
-        drawing.fillText(text, rtl ? WIDTH - MARGIN : MARGIN, y);
+        const centered = type === "title" || type === "label";
+        drawing.textAlign = centered ? "center" : rtl ? "right" : "left";
+        drawing.fillText(text, centered ? WIDTH / 2 : rtl ? WIDTH - MARGIN : MARGIN, y);
+      },
+      rule(y) {
+        drawing.strokeStyle = "#adbcB4";
+        drawing.beginPath();
+        drawing.moveTo(MARGIN, y);
+        drawing.lineTo(WIDTH - MARGIN, y);
+        drawing.stroke();
       },
       footer(page) {
         drawing.direction = "ltr";
@@ -130,9 +157,9 @@ export async function downloadPdf(title, body) {
   // eslint-disable-next-line no-control-regex
   const clean = text => text.replace(/[\u0000-\u0008\u000b-\u001f\u007f]/gu, "");
   const heading = clean(title);
-  const lines = documentLines(title, body).map(clean);
+  const lines = documentRows(documentLines(title, body).join("\n")).map(row => ({ ...row, text: clean(row.text) }));
   const pdf = new jsPDF({ unit: "pt", format: "a4", compress: true });
-  if (/[^\x20-\x7e\t]/u.test(heading + lines.join(""))) {
+  if (/[^\x20-\x7e\t]/u.test(heading + lines.map(row => row.text).join(""))) {
     await document.fonts?.ready;
     writeUnicode(pdf, heading, lines);
   } else {

@@ -1,0 +1,29 @@
+.document-builder { max-width: 1100px; margin: 0 auto; color: #1c2a23; }
+.builder-header, .builder-heading, .builder-editor-header { display: flex; align-items: center; gap: 12px; }
+.builder-header, .builder-editor-header { justify-content: space-between; flex-wrap: wrap; }
+.builder-heading h1 { margin: 0; font-size: clamp(21px, 4vw, 30px); }
+.builder-heading p { color: #526458; margin: 4px 0 0; font-size: 14px; }
+.builder-icon { display: grid; place-items: center; color: #14583b; background: #e7f1e9; width: 46px; height: 46px; flex: none; border-radius: 13px; }
+.document-builder button, .document-builder textarea, .document-builder input { font: inherit; }
+.document-builder button { cursor: pointer; }
+.document-builder button:disabled { opacity: .55; cursor: default; }
+.builder-filters { display: flex; flex-wrap: wrap; gap: 7px; margin: 22px 0 15px; }
+.builder-filters button, .builder-secondary { background: #fff; color: #184932; border: 1px solid #d9e6dc; border-radius: 9px; padding: 8px 12px; min-height: 42px; }
+.builder-filters button[aria-pressed=true] { background: #e7f1e9; border-color: #a9c7b2; font-weight: 700; }
+.builder-grid { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,230px),1fr)); gap: 10px; }
+.builder-template { display: flex; align-items: center; gap: 10px; text-align: start; border: 1px solid #dce8df; background: #fff; color: #1c2a23; border-radius: 12px; padding: 12px; min-height: 66px; }
+.builder-template:hover { background: #f3f7f4; }
+.builder-template svg { color: #14583b; flex: none; }
+.builder-template span { flex: 1; }
+.builder-template small { display: block; margin-top: 3px; color: #526458; }
+.builder-workspace { display: grid; grid-template-columns: minmax(220px, .75fr) minmax(0, 1.25fr); gap: 13px; margin-top: 20px; }
+.builder-instructions, .builder-editor { border: 1px solid #dce8df; border-radius: 13px; padding: 14px; min-width: 0; }
+.builder-workspace h2 { margin: 0 0 10px; font-size: 17px; }
+.builder-workspace label { display: block; font-size: 13px; font-weight: 650; margin: 9px 0 5px; }
+.builder-workspace textarea, .builder-workspace input { display: block; width: 100%; border: 1px solid #d4e2d8; border-radius: 9px; padding: 9px; color: #1c2a23; background: #fff; font-size: 15px; }
+.builder-workspace textarea { resize: vertical; line-height: 1.5; }
+.builder-instructions p, .builder-feedback { font-size: 13px; color: #526458; line-height: 1.5; }
+.builder-primary { border: 0; border-radius: 9px; padding: 9px 14px; min-height: 43px; background: #14583b; color: #fff; font-weight: 650 !important; }
+.builder-feedback { grid-column: 1 / -1; margin: 0; }
+@media (max-width: 780px) { .builder-workspace { grid-template-columns: 1fr; } }
+

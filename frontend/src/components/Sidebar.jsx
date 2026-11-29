@@ -4,7 +4,7 @@ import { useT } from "../utils/i18n.jsx";
 const NAV_ITEMS = [
   { id: "home",        icon: "home",      key: "nav.home" },
   { id: "chat",        icon: "chat",      key: "nav.chat" },
-  { id: "docs",        icon: "file-text", key: "nav.documents" },
+  { id: "builder",     icon: "file-text", key: "nav.builder" },
   { id: "lawbook",     icon: "book",      key: "nav.lawBook" },
   { id: "my-cases",    icon: "briefcase", key: "nav.myCases" },
 ];

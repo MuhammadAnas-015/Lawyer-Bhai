@@ -4,6 +4,7 @@ import { auth } from "../utils/supabase";
 import { createChat, deleteChat, listChats, readChat, updateChat } from "../utils/chatHistory";
 import { detectTextLang, useT } from "../utils/i18n.jsx";
 import { citedReferences, cleanAnswer, getCasualReply, isUnavailableReply, legalHistory, saveReferences } from "../utils/chatAnswer";
+import { ATTACHMENT_ACCEPT, ATTACHMENT_LIMIT, extractAttachment, includeDocuments, validateAttachment } from "../utils/documentAttachments";
 import Icon from "./Icon";
 import ChatReply, { SourceViewer } from "./ChatReply";
 import "./ChatWorkspace.css";
@@ -23,6 +24,8 @@ export default function ChatWorkspace({ active, lang }) {
   const [historyOpen, setHistoryOpen] = useState(false);
   const [current, setCurrent] = useState(null);
   const [draft, setDraft] = useState("");
+  const [files, setFiles] = useState([]);
+  const [fileError, setFileError] = useState(null);
   const [pending, setPending] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
@@ -31,10 +34,53 @@ export default function ChatWorkspace({ active, lang }) {
   const [sources, setSources] = useState(null);
   const locked = useRef(false);
   const composer = useRef(null);
+  const fileInput = useRef(null);
   const dialog = useRef(null);
   const transcript = useRef(null);
   const drawer = useRef(null);
   const messages = current?.messages ?? [];
+
+  function chooseFiles(event) {
+    const selected = [...event.target.files];
+    event.target.value = "";
+    const invalid = selected.find(file => validateAttachment(file));
+    if (invalid) {
+      setFileError("attach." + validateAttachment(invalid));
+      return;
+    }
+    const combined = [...files];
+    for (const file of selected) {
+      if (!combined.some(existing => existing.name === file.name &&
+          existing.size === file.size && existing.lastModified === file.lastModified)) combined.push(file);
+    }
+    if (combined.length > ATTACHMENT_LIMIT) {
+      setFileError("attach.limit");
+      return;
+    }
+    setFiles(combined);
+    setFileError(null);
+  }
+
+  function clearFiles() {
+    setFiles([]);
+    setFileError(null);
+  }
+
+  function attachmentLabels(attachments) {
+    return attachments?.length > 0 && (
+      <ul className="chat-attachment-labels" aria-label={t("attach.files")}>
+        {attachments.map((file, index) => (
+          <li key={index}>
+            <details>
+              <summary><Icon name="file-text" size={15} /><span dir="auto">{file.name}</span></summary>
+              {file.limited && <p>{t("attach.partial")}</p>}
+              <pre dir="auto">{file.text}</pre>
+            </details>
+          </li>
+        ))}
+      </ul>
+    );
+  }
 
   async function loadHistory(offset = 0) {
     setLoadingHistory(true);
@@ -98,6 +144,7 @@ export default function ChatWorkspace({ active, lang }) {
     if (locked.current) return;
     setCurrent(null);
     setDraft("");
+    clearFiles();
     setError(null);
     setHistoryOpen(false);
     requestAnimationFrame(() => composer.current?.focus({ preventScroll: true }));
@@ -114,6 +161,7 @@ export default function ChatWorkspace({ active, lang }) {
       }
       setCurrent(chat);
       setDraft("");
+      clearFiles();
       setHistoryOpen(false);
     }, "workspace.openError");
   }
@@ -127,7 +175,7 @@ export default function ChatWorkspace({ active, lang }) {
 
   function submit(event) {
     event?.preventDefault();
-    const content = draft.trim();
+    const content = draft.trim() || (files.length ? t("attach.defaultQuestion") : "");
     if (!content) return;
     return run(async () => {
       const session = await auth.getSession();
@@ -137,21 +185,46 @@ export default function ChatWorkspace({ active, lang }) {
         const recentQuestions = [content, ...messages.filter(message => message.role === "user")
           .slice(-2).map(message => message.content)].join(" ");
         const replyLang = lang === "ur" ? "ur" : detectTextLang(recentQuestions);
-        const local = getCasualReply(content, messages, replyLang);
-        const reply = local ? { reply: local.content, matched_laws: [] } : await api.chat(content, legalHistory(messages), replyLang);
-        if (typeof reply.reply !== "string" || !reply.reply.trim() || isUnavailableReply(reply.reply)) {
+        let attachments;
+        try {
+          attachments = await Promise.all(files.map(extractAttachment));
+        } catch {
+          setError("attach.readError");
+          return;
+        }
+        const documentContext = [...attachments];
+        for (const message of [...messages].reverse()) {
+          for (const file of message.attachments || []) {
+            if (documentContext.length < ATTACHMENT_LIMIT &&
+                !documentContext.some(previous => previous.name === file.name)) documentContext.push(file);
+          }
+          if (documentContext.length >= ATTACHMENT_LIMIT) break;
+        }
+        const local = attachments.length ? null : getCasualReply(content, messages, replyLang);
+        let reply;
+        try {
+          reply = local ? { reply: local.content, matched_laws: [] }
+            : await api.chat(includeDocuments(content, documentContext), legalHistory(messages), replyLang, documentContext.length > 0);
+        } catch (error) {
+          if (!attachments.length) throw error;
+          reply = { ai_provider: "rule-based" };
+        }
+        const unavailable = typeof reply.reply !== "string" || !reply.reply.trim() || isUnavailableReply(reply.reply);
+        const documentFallback = !local && documentContext.length > 0 &&
+          (unavailable || reply.ai_provider === "rule-based");
+        if (unavailable && !documentFallback) {
           throw new Error("Chat reply unavailable");
         }
         const stillSignedIn = await auth.getSession();
         if (stillSignedIn?.user.id !== session.user.id) throw new Error("Session changed");
-        const answer = cleanAnswer(reply.reply);
+        const answer = documentFallback ? t("attach.analysisUnavailable") : cleanAnswer(reply.reply);
         if (!answer) {
           setError("answer.empty");
           return;
         }
-        const laws = citedReferences(answer, saveReferences(reply.matched_laws));
+        const laws = documentFallback ? [] : citedReferences(answer, saveReferences(reply.matched_laws));
         const next = [...messages,
-          { role: "user", content },
+          { role: "user", content, ...(attachments.length ? { attachments } : {}) },
           { role: "assistant", content: answer, lang: local?.lang || replyLang, laws },
         ];
         let saved;
@@ -167,6 +240,7 @@ export default function ChatWorkspace({ active, lang }) {
         }
         remember(saved);
         setDraft("");
+        clearFiles();
       } finally {
         setPending("");
       }
@@ -187,6 +261,7 @@ export default function ChatWorkspace({ active, lang }) {
         setHistory(items => items.filter(item => item.id !== current.id));
         setCurrent(null);
         setDraft("");
+        clearFiles();
         await loadHistory();
       }
       setAction(null);
@@ -266,7 +341,10 @@ export default function ChatWorkspace({ active, lang }) {
             <p>{t("chat.intro")}</p>
           </div>}
           {messages.map((message, index) => message.role === "user" ? (
-            <div className="chat-question" key={index}><div dir="auto">{message.content}</div></div>
+            <div className="chat-question" key={index}>
+              {attachmentLabels(message.attachments)}
+              <div dir="auto">{message.content}</div>
+            </div>
           ) : (
             <ChatReply key={index} message={message} onSources={setSources} />
           ))}
@@ -278,14 +356,37 @@ export default function ChatWorkspace({ active, lang }) {
 
         <form className="chat-composer" onSubmit={submit}>
           {error && !action && <p className="chat-error" role="alert">{t(error)}</p>}
+          {fileError && <p className="chat-error" role="alert">{t(fileError)}</p>}
+          {files.length > 0 && (
+            <div className="chat-file-queue">
+              <ul aria-label={t("attach.files")}>
+                {files.map((file, index) => (
+                  <li key={file.name + index} title={file.name}>
+                    <Icon name="file-text" size={16} />
+                    <span dir="auto">{file.name}</span>
+                    <button type="button" disabled={busy} aria-label={t("attach.remove") + " " + file.name}
+                      onClick={() => { setFiles(previous => previous.filter((_, i) => i !== index)); setFileError(null); }}>
+                      <Icon name="x" size={16} />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+              <p>{t("attach.privacy")}</p>
+            </div>
+          )}
           <div className="chat-compose-field">
+            <input hidden ref={fileInput} type="file" accept={ATTACHMENT_ACCEPT} multiple onChange={chooseFiles} />
+            <button className="chat-icon-button chat-attach" type="button" disabled={busy}
+              aria-label={t("attach.button")} title={t("attach.button")} onClick={() => fileInput.current?.click()}>
+              <Icon name="paperclip" size={21} />
+            </button>
             <textarea ref={composer} rows={1} dir="auto" value={draft} disabled={busy}
               aria-label={t("chat.placeholder")} placeholder={t("chat.placeholder")}
               onChange={event => setDraft(event.target.value)}
               onKeyDown={event => {
                 if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) submit(event);
               }} />
-            <button className="chat-send" type="submit" aria-label={t("chat.send")} disabled={busy || !draft.trim()}>
+            <button className="chat-send" type="submit" aria-label={t("chat.send")} disabled={busy || (!draft.trim() && !files.length)}>
               <Icon name="arrow-up" size={21} />
             </button>
           </div>

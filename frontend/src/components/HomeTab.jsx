@@ -4,7 +4,7 @@ import { useT } from "../utils/i18n.jsx";
 
 const ACTIONS = [
   { id: "chat", key: "chat", icon: "chat", theme: "blue", color: "#3B82F6" },
-  { id: "docs", key: "doc", icon: "file-text", theme: "green", color: "#0E7A45" },
+  { id: "builder", key: "doc", icon: "file-text", theme: "green", color: "#0E7A45" },
 ];
 
 const HomeTab = ({ onNavigate, firstName = "Aap" }) => {

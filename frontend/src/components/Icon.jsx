@@ -1,6 +1,7 @@
 const Icon = ({ name, size = 22, color = "currentColor", strokeWidth = 1.75, style }) => {
   const p = { width: size, height: size, viewBox: "0 0 24 24", fill: "none", stroke: color, strokeWidth, strokeLinecap: "round", strokeLinejoin: "round", style };
   switch (name) {
+    case "paperclip":     return <svg {...p}><path d="m9 13 6.6-6.6a2.5 2.5 0 0 1 3.5 3.5l-8.5 8.5a4 4 0 0 1-5.7-5.7l8.5-8.5M8 15l7-7"/></svg>;
     case "panel":         return <svg {...p}><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16M5.8 8h.6M5.8 11h.6"/></svg>;
     case "plus":          return <svg {...p}><path d="M12 5v14M5 12h14"/></svg>;
     case "edit":          return <svg {...p}><path d="M12 20h9M16 4a2 2 0 0 1 3 3L9 17l-4 1 1-4Z"/></svg>;

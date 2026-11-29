@@ -19,10 +19,10 @@ export const api = {
     if (!res.ok) throw new Error("API error");
     return res.json();
   },
-  ocr: async (file) => {
+  ocr: async (file, { extractOnly = false } = {}) => {
     const form = new FormData();
     form.append("file", file);
-    const res = await fetch(`${API_BASE}/ocr`, { method: "POST", body: form });
+    const res = await fetch(`${API_BASE}/ocr${extractOnly ? "?extract_only=true" : ""}`, { method: "POST", body: form });
     if (!res.ok) throw new Error("OCR error");
     return res.json();
   },

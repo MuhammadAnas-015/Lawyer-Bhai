@@ -77,7 +77,7 @@ async function readScannedPage(page, index) {
     await page.render({ canvas, viewport }).promise;
     const blob = await new Promise(resolve => canvas.toBlob(resolve, "image/png"));
     if (!blob) throw new Error("Could not render scan");
-    return await api.ocr(new File([blob], "scan-page-" + index + ".png", { type: "image/png" }));
+    return await api.ocr(new File([blob], "scan-page-" + index + ".png", { type: "image/png" }), { extractOnly: true });
   } finally {
     canvas.width = 0;
     canvas.height = 0;
@@ -143,7 +143,7 @@ export async function extractAttachment(file) {
 
   if (IMAGE_EXTENSIONS.includes(extension)) {
     const image = extension === "tif" ? new File([file], file.name + "f", { type: file.type }) : file;
-    const result = await api.ocr(image);
+    const result = await api.ocr(image, { extractOnly: true });
     text = result.extracted_text || "";
     limited = Number(result.char_count) > text.length;
   }

@@ -3,7 +3,7 @@ import { api } from "../utils/api";
 import { auth } from "../utils/supabase";
 import { createChat, deleteChat, listChats, readChat, updateChat } from "../utils/chatHistory";
 import { detectTextLang, useT } from "../utils/i18n.jsx";
-import { cleanAnswer, saveReferences } from "../utils/chatAnswer";
+import { citedReferences, cleanAnswer, getCasualReply, isUnavailableReply, legalHistory, saveReferences } from "../utils/chatAnswer";
 import Icon from "./Icon";
 import ChatReply, { SourceViewer } from "./ChatReply";
 import "./ChatWorkspace.css";
@@ -137,22 +137,22 @@ export default function ChatWorkspace({ active, lang }) {
         const recentQuestions = [content, ...messages.filter(message => message.role === "user")
           .slice(-2).map(message => message.content)].join(" ");
         const replyLang = lang === "ur" ? "ur" : detectTextLang(recentQuestions);
-        const historyForModel = messages.slice(-8).map(({ role, content }) => ({
-          role, content: role === "assistant" ? cleanAnswer(content) : content,
-        })).filter(message => message.content);
-        const reply = await api.chat(content, historyForModel, replyLang);
-        if (typeof reply.reply !== "string" || !reply.reply.trim()) throw new Error("Missing reply");
+        const local = getCasualReply(content, messages, replyLang);
+        const reply = local ? { reply: local.content, matched_laws: [] } : await api.chat(content, legalHistory(messages), replyLang);
+        if (typeof reply.reply !== "string" || !reply.reply.trim() || isUnavailableReply(reply.reply)) {
+          throw new Error("Chat reply unavailable");
+        }
         const stillSignedIn = await auth.getSession();
         if (stillSignedIn?.user.id !== session.user.id) throw new Error("Session changed");
-        const laws = saveReferences(reply.matched_laws);
         const answer = cleanAnswer(reply.reply);
         if (!answer) {
           setError("answer.empty");
           return;
         }
+        const laws = citedReferences(answer, saveReferences(reply.matched_laws));
         const next = [...messages,
           { role: "user", content },
-          { role: "assistant", content: answer, lang: replyLang, laws },
+          { role: "assistant", content: answer, lang: local?.lang || replyLang, laws },
         ];
         let saved;
         try {

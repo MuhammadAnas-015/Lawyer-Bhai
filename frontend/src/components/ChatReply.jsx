@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { cleanAnswer, safeSourceUrl } from "../utils/chatAnswer";
+import { citedReferences, cleanAnswer, safeSourceUrl } from "../utils/chatAnswer";
 import { useT } from "../utils/i18n.jsx";
 import { renderMd } from "../utils/renderMd.jsx";
 import Icon from "./Icon";
@@ -61,8 +61,8 @@ export function SourceViewer({ sources, close }) {
 
 export default function ChatReply({ message, onSources }) {
   const { t } = useT();
-  const sources = Array.isArray(message.laws) ? message.laws : [];
   const answer = cleanAnswer(message.content);
+  const sources = citedReferences(answer, message.laws);
 
   return (
     <article className="chat-answer">

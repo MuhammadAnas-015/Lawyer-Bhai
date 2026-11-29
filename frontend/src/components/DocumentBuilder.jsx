@@ -1,115 +1,272 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { ArrowDownToLine, ArrowLeft, ArrowRight, ArrowUp, FileText, Pencil } from "lucide-react";
 import { api } from "../utils/api";
-import { cleanAnswer, isUnavailableReply } from "../utils/chatAnswer";
-import { documentPrompt, downloadWord, templateText, TEMPLATES } from "../utils/documentBuilder";
+import { documentPrompt, filledFields, readDraftReply, templateText, TEMPLATES } from "../utils/documentBuilder";
 import { useT } from "../utils/i18n.jsx";
-import Icon from "./Icon";
 import "./DocumentBuilder.css";
 
 const GROUPS = ["all", "property", "work", "family", "personal"];
+const NEW_SESSION = { turns: [], mode: "ai", answers: {}, draft: "", title: "" };
+const templateName = (item, lang) => lang === "ur" ? item.ur : item.en;
+
+function PaperPreview({ item, lang, t }) {
+  return (
+    <div className={["builder-preview", "builder-preview--" + item.group, item.id === "rent" ? "builder-preview--stamp" : ""].join(" ")} aria-hidden="true">
+      <div className="builder-paper">
+        <div className="builder-paper-masthead">
+          <span>{item.id === "rent" ? "Rs. 50" : t("builder.previewLabel")}</span>
+        </div>
+        <div className="builder-paper-name">{templateName(item, lang)}</div>
+        <div className="builder-paper-fields">
+          {item.fields.slice(0, 4).map(field => <div key={field}>{field}<i /></div>)}
+        </div>
+        <div className="builder-paper-signatures"><i /><i /></div>
+        <div className="builder-paper-mark">{t("builder.sample")}</div>
+      </div>
+    </div>
+  );
+}
 
 export default function DocumentBuilder({ lang }) {
   const { t } = useT();
   const [group, setGroup] = useState("all");
-  const [template, setTemplate] = useState(null);
-  const [title, setTitle] = useState("");
-  const [draft, setDraft] = useState("");
-  const [instructions, setInstructions] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [feedback, setFeedback] = useState("");
+  const [selected, setSelected] = useState(null);
+  const [sessions, setSessions] = useState({});
+  const galleryHeading = useRef(null);
+  const visited = useRef(false);
 
-  function choose(item) {
-    setTemplate(item);
-    setTitle(lang === "ur" ? item.ur : item.en);
-    setDraft(templateText(item));
-    setInstructions("");
-    setFeedback("");
+  useEffect(() => {
+    if (!selected && visited.current) galleryHeading.current?.focus();
+  }, [selected]);
+
+  if (selected) {
+    const session = sessions[selected.id] || { ...NEW_SESSION, title: templateName(selected, lang) };
+    return <DraftRoom key={selected.id} item={selected} lang={lang} t={t} session={session}
+      onBack={() => setSelected(null)}
+      onChange={changes => setSessions(previous => ({
+        ...previous, [selected.id]: { ...(previous[selected.id] || session), ...changes },
+      }))} />;
   }
 
-  async function generate(event) {
+  return (
+    <section className="document-builder" aria-labelledby="builder-title">
+      <header className="builder-gallery-header">
+        <h1 id="builder-title" tabIndex={-1} ref={galleryHeading}>{t("builder.title")}</h1>
+        <p>{t("builder.intro")}</p>
+      </header>
+      <div className="builder-filters" aria-label={t("builder.templates")}>
+        {GROUPS.map(id => <button type="button" key={id} aria-pressed={group === id}
+          onClick={() => setGroup(id)}>{t("builder." + id)}</button>)}
+      </div>
+      <div className="builder-grid">
+        {TEMPLATES.filter(item => group === "all" || item.group === group).map(item => (
+          <button type="button" key={item.id} className="builder-template" onClick={() => {
+            visited.current = true;
+            setSelected(item);
+          }}>
+            <PaperPreview item={item} lang={lang} t={t} />
+            <span className="builder-card-label">
+              <span><strong>{templateName(item, lang)}</strong><small>{t("builder." + item.group)}</small></span>
+              <ArrowRight size={16} aria-hidden="true" />
+            </span>
+          </button>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function DraftRoom({ item, lang, t, session, onChange, onBack }) {
+  const [input, setInput] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const [exporting, setExporting] = useState("");
+  const [exportError, setExportError] = useState(false);
+  const heading = useRef(null);
+  const log = useRef(null);
+  const editor = useRef(null);
+  const composer = useRef(null);
+  const { title, turns, mode, answers, draft } = session;
+  const hasDraft = Boolean(draft);
+  const field = item.fields.find(name => !Object.hasOwn(answers, name));
+  const fieldLabel = field ? item.fieldUr?.[item.fields.indexOf(field)] || field : "";
+  const currentQuestion = lang === "ur" ? fieldLabel : field;
+
+  useEffect(() => { heading.current?.focus(); }, []);
+  useEffect(() => {
+    if (log.current) log.current.scrollTop = log.current.scrollHeight;
+  }, [turns.length, busy, editing, hasDraft]);
+
+  function showEditor() {
+    setEditing(true);
+    requestAnimationFrame(() => editor.current?.focus());
+  }
+
+  function closeEditor() {
+    setEditing(false);
+    requestAnimationFrame(() => composer.current?.focus());
+  }
+
+  function recordField(value) {
+    const next = field ? { ...answers, [field]: value } : answers;
+    const pending = item.fields.some(name => !Object.hasOwn(next, name));
+    onChange({
+      answers: next,
+      draft: templateText(item, next, lang),
+      mode: pending ? "guided" : "done",
+      turns: value ? [...turns, { role: "assistant", content: currentQuestion }, { role: "user", content: value }] : turns,
+    });
+    if (!pending) showEditor();
+  }
+
+  function finishGuided() {
+    onChange({ draft: templateText(item, answers, lang), mode: "done" });
+    showEditor();
+  }
+
+  async function send(event) {
     event.preventDefault();
-    if (!template || !instructions.trim() || busy) return;
+    const message = input.trim();
+    if (!message || busy || mode === "done") return;
+    setInput("");
+    if (mode === "guided") {
+      recordField(message);
+      return;
+    }
+
+    const next = [...turns, { role: "user", content: message }];
+    onChange({ turns: next });
     setBusy(true);
-    setFeedback("");
     try {
-      const reply = await api.chat(documentPrompt(template, instructions.trim(), draft, lang), [], lang, true);
-      if (reply.ai_provider === "rule-based" || typeof reply.reply !== "string" ||
-          isUnavailableReply(reply.reply) || !cleanAnswer(reply.reply)) throw new Error("Draft model unavailable");
-      setDraft(cleanAnswer(reply.reply));
-      setFeedback("builder.generated");
+      const reply = await api.chat(documentPrompt(item, message, draft, lang), turns.slice(-8), lang, true);
+      const generated = readDraftReply(reply);
+      onChange({
+        turns: [...next, { role: "assistant", content: generated.message }],
+        ...(generated.draft ? { draft: generated.draft } : {}),
+      });
     } catch {
-      setFeedback("builder.aiError");
+      onChange({
+        turns: [...next, { role: "assistant", key: draft ? "builder.aiError" : "builder.guidedIntro" }],
+        ...(draft ? {} : { mode: "guided", answers: filledFields(item, message) }),
+      });
     } finally {
       setBusy(false);
     }
   }
 
-  async function download() {
-    if (!draft.trim() || busy) return;
+  async function download(format) {
+    if (!draft.trim() || exporting) return;
+    setExportError(false);
+    setExporting(format);
     try {
-      await downloadWord(title.trim() || template.en, draft);
+      const name = title.trim() || templateName(item, lang);
+      if (format === "pdf") {
+        const { downloadPdf } = await import("../utils/documentPdf");
+        await downloadPdf(name, draft);
+      } else {
+        const { downloadWord } = await import("../utils/documentBuilder");
+        await downloadWord(name, draft);
+      }
     } catch {
-      setFeedback("builder.downloadError");
+      setExportError(true);
+    } finally {
+      setExporting("");
     }
   }
 
-  return (
-    <section className="document-builder" aria-labelledby="builder-title">
-      <header className="builder-header">
-        <div className="builder-heading">
-          <span className="builder-icon"><Icon name="file-text" size={23} /></span>
-          <div><h1 id="builder-title">{t("builder.title")}</h1><p>{t("builder.intro")}</p></div>
-        </div>
-        {template && <button type="button" className="builder-secondary" disabled={busy}
-          onClick={() => setTemplate(null)}>{t("builder.templates")}</button>}
-      </header>
+  function openBlankDraft() {
+    if (!draft) onChange({ draft: templateText(item, answers, lang) });
+    showEditor();
+  }
 
-      {!template ? (
-        <>
-          <div className="builder-filters" aria-label={t("builder.templates")}>
-            {GROUPS.map(id => <button type="button" key={id} aria-pressed={group === id}
-              onClick={() => setGroup(id)}>{t("builder." + id)}</button>)}
+  return (
+    <section className="document-builder builder-room" aria-labelledby="builder-title">
+      <header className="builder-selection">
+        <button type="button" className="builder-back" onClick={onBack} disabled={busy || Boolean(exporting)}>
+          <ArrowLeft size={17} aria-hidden="true" /> {t("builder.templates")}
+        </button>
+        <div className="builder-selection-card">
+          <PaperPreview item={item} lang={lang} t={t} />
+          <div className="builder-selection-copy">
+            <div className="builder-category">{t("builder." + item.group)}</div>
+            <h1 id="builder-title" tabIndex={-1} ref={heading}>{templateName(item, lang)}</h1>
+            <p>{t(item.group === "family" ? "builder.familyNote" : item.id === "rent" ? "builder.stampNote" : "builder.selectionHint")}</p>
           </div>
-          <div className="builder-grid">
-            {TEMPLATES.filter(item => group === "all" || item.group === group).map(item => (
-              <button type="button" key={item.id} className="builder-template" onClick={() => choose(item)}>
-                <Icon name="file-text" size={19} />
-                <span><strong>{lang === "ur" ? item.ur : item.en}</strong><small>{t("builder." + item.group)}</small></span>
-                <Icon name="chevron-right" size={16} />
+        </div>
+      </header>
+      {editing ? (
+        <div className="builder-editor">
+          <div className="builder-editor-bar">
+            <button type="button" className="builder-back" onClick={closeEditor}>
+              <ArrowLeft size={17} aria-hidden="true" /> {t("builder.backToChat")}
+            </button>
+            <button type="button" className="builder-secondary" onClick={() => download("word")} disabled={exporting || !draft.trim()}>
+              {t("builder.download")}
+            </button>
+            <button type="button" className="builder-primary" onClick={() => download("pdf")} disabled={exporting || !draft.trim()}>
+              <ArrowDownToLine size={16} aria-hidden="true" /> {t(exporting === "pdf" ? "builder.exporting" : "builder.downloadPdf")}
+            </button>
+          </div>
+          <div className="builder-edit-page">
+            <label htmlFor="builder-filename">{t("builder.filename")}</label>
+            <input id="builder-filename" dir="auto" value={title} maxLength={100} onChange={event => onChange({ title: event.target.value })} />
+            <label htmlFor="builder-draft">{t("builder.draft")}</label>
+            <textarea id="builder-draft" dir="auto" ref={editor} maxLength={20000} value={draft} onChange={event => onChange({ draft: event.target.value })} />
+            {exportError && <p role="status">{t("builder.downloadError")}</p>}
+          </div>
+        </div>
+      ) : (
+        <>
+          <div className="builder-chat-log" role="log" aria-label={t("builder.draftingChat")} ref={log}>
+            <div className="builder-chat-thread">
+              <div className="builder-assistant builder-chat-start">
+                <span className="builder-bot"><FileText size={18} aria-hidden="true" /></span>
+                <div>
+                  <strong>{t("builder.draftingChat")}</strong>
+                  <p>{t("builder.firstMessage")}</p>
+                </div>
+              </div>
+              {turns.map((turn, index) => <div key={index} className={"builder-turn builder-turn--" + turn.role} dir="auto">
+                {turn.key ? t(turn.key) : turn.content}
+              </div>)}
+              {mode === "guided" && field && <div className="builder-turn builder-turn--assistant">
+                {t("builder.addField")} <strong>{currentQuestion}</strong>
+              </div>}
+              {busy && <div className="builder-turn builder-turn--assistant">{t("builder.generating")}</div>}
+              {hasDraft && mode !== "guided" && <div className="builder-draft-card">
+                <span className="builder-bot"><FileText size={18} aria-hidden="true" /></span>
+                <div><strong>{title || templateName(item, lang)}</strong><small>{t("builder.editor")}</small></div>
+                <button type="button" className="builder-secondary" onClick={showEditor} disabled={busy}>
+                  <Pencil size={15} aria-hidden="true" /> {t("builder.openDraft")}
+                </button>
+              </div>}
+            </div>
+          </div>
+          <div className="builder-compose-area">
+            <div className="builder-compose-actions">
+              {mode === "guided" && <>
+                {field && <button type="button" className="builder-back" onClick={() => { setInput(""); recordField(""); }}>{t("builder.skipField")}</button>}
+                <button type="button" className="builder-back" onClick={finishGuided}>{t("builder.finishDraft")}</button>
+              </>}
+              {!draft && mode === "ai" && <button type="button" className="builder-back" onClick={openBlankDraft} disabled={busy}>{t("builder.blankDraft")}</button>}
+            </div>
+            {(mode === "ai" || (mode === "guided" && field)) ? <form className="builder-composer" onSubmit={send}>
+              <textarea rows={2} dir="auto" ref={composer} value={input} maxLength={6000} disabled={busy}
+                aria-label={t("builder.prompt")} placeholder={t(mode === "guided" ? "builder.fieldPlaceholder" : "builder.chatPlaceholder")}
+                onChange={event => setInput(event.target.value)}
+                onKeyDown={event => {
+                  if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
+                    event.preventDefault();
+                    event.currentTarget.form.requestSubmit();
+                  }
+                }} />
+              <button type="submit" className="builder-send" aria-label={t("builder.send")} disabled={busy || !input.trim()}>
+                <ArrowUp size={21} aria-hidden="true" />
               </button>
-            ))}
+            </form> : <p className="builder-review">{t("builder.note")}</p>}
           </div>
         </>
-      ) : (
-        <div className="builder-workspace">
-          <form className="builder-instructions" onSubmit={generate}>
-            <h2>{t("builder.instructions")}</h2>
-            <label htmlFor="builder-prompt">{t("builder.prompt")}</label>
-            <textarea id="builder-prompt" dir="auto" rows={6} maxLength={6000} value={instructions}
-              disabled={busy} placeholder={t("builder.example")} onChange={event => setInstructions(event.target.value)} />
-            <p>{t(template.group === "family" ? "builder.familyNote" : "builder.note")}</p>
-            <button type="submit" className="builder-primary" disabled={busy || !instructions.trim()}>
-              {t(busy ? "builder.generating" : "builder.generate")}
-            </button>
-          </form>
-          <div className="builder-editor">
-            <div className="builder-editor-header">
-              <h2>{t("builder.editor")}</h2>
-              <button type="button" className="builder-secondary" onClick={download} disabled={busy || !draft.trim()}>
-                {t("builder.download")}
-              </button>
-            </div>
-            <label htmlFor="builder-filename">{t("builder.filename")}</label>
-            <input id="builder-filename" dir="auto" value={title} maxLength={100} disabled={busy}
-              onChange={event => setTitle(event.target.value)} />
-            <label htmlFor="builder-draft">{t("builder.draft")}</label>
-            <textarea id="builder-draft" dir="auto" rows={17} maxLength={20000} value={draft} disabled={busy}
-              onChange={event => setDraft(event.target.value)} />
-          </div>
-          {feedback && <p className="builder-feedback" role="status">{t(feedback)}</p>}
-        </div>
       )}
     </section>
   );
 }
-

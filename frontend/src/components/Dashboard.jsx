@@ -27,7 +27,7 @@ const Dashboard = ({ lang, setLang, onSignOut, user }) => {
   useEffect(() => {
     const viewport = window.visualViewport;
     const wrapper = app.current;
-    if (activeNav !== "chat" || !viewport || !wrapper) return;
+    if (!["chat", "builder"].includes(activeNav) || !viewport || !wrapper) return;
 
     const mobile = window.matchMedia("(max-width: 768px)");
     const updateViewport = () => {

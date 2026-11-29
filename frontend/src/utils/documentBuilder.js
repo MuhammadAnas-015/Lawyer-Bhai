@@ -1,10 +1,18 @@
-import { composeDocument, documentRows } from "./documentLayouts.js";
+import { composeDocument, documentRows, RENT_MASTHEAD_LABEL, rentPrintText } from "./documentLayouts.js";
+export const rentMasthead = new URL("../assets/rent-draft-masthead.png", import.meta.url).href;
 
 export const TEMPLATES = [
   {
     id: "rent", group: "property", en: "Rent agreement", ur: "کرایہ نامہ",
-    fields: ["Landlord and tenant names", "Property address and use", "Start date and duration", "Monthly rent and due date", "Security deposit and return terms", "Repairs and utilities", "Notice and renewal terms"],
-    fieldUr: ["مالک مکان اور کرایہ دار کے نام", "جائیداد کا پتہ اور استعمال", "آغاز کی تاریخ اور مدت", "ماہانہ کرایہ اور مقررہ تاریخ", "زرِ ضمانت اور واپسی کی شرائط", "مرمت اور یوٹیلیٹی بل", "نوٹس اور تجدید کی شرائط"],
+    documentEn: "Rental Agreement",
+    fields: ["Agreement date", "Landlord name", "Landlord address", "Tenant name", "Tenant address",
+      "Property address", "Permitted use", "Monthly rent", "Rent due day", "Tenancy start date",
+      "Tenancy duration", "Security deposit", "Deposit return terms", "Utilities, repairs and alterations",
+      "Notice, subletting and handover"],
+    fieldUr: ["معاہدے کی تاریخ", "مالک مکان کا نام", "مالک مکان کا پتہ", "کرایہ دار کا نام", "کرایہ دار کا پتہ",
+      "جائیداد کا پتہ", "استعمال کا مقصد", "ماہانہ کرایہ", "کرایہ ادا کرنے کا دن", "کرایہ داری کی آغاز کی تاریخ",
+      "کرایہ داری کی مدت", "زرِ ضمانت", "زرِ ضمانت کی واپسی کی شرائط", "یوٹیلیٹی بل، مرمت اور تبدیلیاں",
+      "نوٹس، ذیلی کرایہ داری اور قبضے کی حوالگی"],
   },
   {
     id: "tenancy-letter", group: "property", en: "Tenancy letter", ur: "کرایہ داری کا خط",
@@ -58,8 +66,12 @@ export function templateText(template, answers = {}, lang = "en") {
 
 export function filledFields(template, message) {
   const lines = message.split("\n");
-  return Object.fromEntries(template.fields.flatMap(field => {
-    const line = lines.find(value => value.trimStart().toLowerCase().startsWith(field.toLowerCase() + ":"));
+  return Object.fromEntries(template.fields.flatMap((field, index) => {
+    const labels = [field, template.fieldUr?.[index]].filter(Boolean).map(label => label.toLowerCase());
+    const line = lines.find(value => {
+      const delimiter = value.indexOf(":");
+      return delimiter >= 0 && labels.includes(value.slice(0, delimiter).trim().toLowerCase());
+    });
     const answer = line?.slice(line.indexOf(":") + 1).trim();
     return answer ? [[field, answer]] : [];
   }));
@@ -72,7 +84,7 @@ export function documentPrompt(template, instructions, draft, replyLang) {
     'Return a JSON object only: {"message":"a brief reply for the chat","draft":"the complete draft or null"}.',
     "Ask a short clarification when essential information is missing. When the user wants the draft with blanks, use square-bracket placeholders. For edits, return the full revised draft.",
     "Use only user-provided facts. Do not invent provisions, deadlines or verification. For family records, write a request or summary only. Do not claim filing, registration, a signature, a legal outcome or official status.",
-    "Use the following template as the document structure for new drafts. Preserve its Markdown section headings (##) and leave all signature lines blank. Return the body only.",
+    "Use the following template as the document structure for new drafts. Preserve its Markdown section headings (##), the inline field positions, and blank signature lines. Keep unfilled double-bracket fields as placeholders. Return the body only.",
     templateText(template, {}, replyLang),
     "Current user message and draft:\n" + JSON.stringify({ instructions, draft }),
   ].join("\n\n");
@@ -110,17 +122,28 @@ export function documentLines(title, body) {
   return rows;
 }
 
-export async function downloadWord(title, body) {
-  const { AlignmentType, Document, HeadingLevel, Packer, Paragraph } = await import("docx");
+export async function downloadWord(title, body, style) {
+  const { AlignmentType, Document, HeadingLevel, ImageRun, Packer, Paragraph } = await import("docx");
   const rows = documentRows(documentLines(title, body).join("\n"));
+  const useMasthead = style === "rent";
+  let masthead;
+  if (useMasthead) {
+    const response = await fetch(rentMasthead);
+    if (!response.ok) throw new Error("Could not load document masthead");
+    masthead = new ImageRun({
+      type: "png", data: await response.arrayBuffer(), transformation: { width: 564, height: 133 },
+      altText: { title: RENT_MASTHEAD_LABEL, description: RENT_MASTHEAD_LABEL, name: "rent-draft-header" },
+    });
+  }
   const document = new Document({
     sections: [{
       children: [
-        new Paragraph({ text: "DRAFT", alignment: AlignmentType.CENTER }),
+        new Paragraph({ ...(masthead ? { children: [masthead] } : { text: "DRAFT" }), alignment: AlignmentType.CENTER }),
         new Paragraph({ text: title, heading: HeadingLevel.HEADING_1, alignment: AlignmentType.CENTER, bidirectional: /[\u0600-\u06ff]/u.test(title) }),
         ...rows.map(({ text, type }) => new Paragraph({
-          text,
+          text: useMasthead ? rentPrintText(text) : text,
           ...(type === "heading" ? { heading: HeadingLevel.HEADING_2, keepNext: true } : {}),
+          ...(type === "center" ? { alignment: AlignmentType.CENTER } : {}),
           bidirectional: /[\u0600-\u06ff]/u.test(text),
         })),
       ],

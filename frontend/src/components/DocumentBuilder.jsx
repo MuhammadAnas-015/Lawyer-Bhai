@@ -1,30 +1,40 @@
 import { useEffect, useRef, useState } from "react";
 import { ArrowDownToLine, ArrowLeft, ArrowRight, ArrowUp, FileText, Pencil } from "lucide-react";
 import { api } from "../utils/api";
-import { documentLines, documentPrompt, filledFields, readDraftReply, templateText, TEMPLATES } from "../utils/documentBuilder";
-import { documentRows } from "../utils/documentLayouts.js";
+import { documentLines, documentPrompt, filledFields, readDraftReply, rentMasthead, templateText, TEMPLATES } from "../utils/documentBuilder";
+import { documentRows, RENT_BLANK_PATTERN, RENT_MASTHEAD_LABEL } from "../utils/documentLayouts.js";
 import { useT } from "../utils/i18n.jsx";
 import "./DocumentBuilder.css";
 
 const GROUPS = ["all", "property", "work", "family", "personal"];
 const NEW_SESSION = { turns: [], mode: "ai", answers: {}, draft: "", title: "" };
 const templateName = (item, lang) => lang === "ur" ? item.ur : item.en;
+const documentName = (item, lang) => lang === "en" && item.documentEn ? item.documentEn : templateName(item, lang);
 
-function DocumentSheet({ title, body, label, compact = false }) {
+function DocumentSheet({ title, body, label, style, compact = false }) {
+  const rent = style === "rent";
   const Surface = compact ? "span" : "article";
   const Title = compact ? "span" : "h2";
   const Header = compact ? "span" : "header";
   const Heading = compact ? "span" : "h3";
   const Paragraph = compact ? "span" : "p";
   return (
-    <Surface className="builder-sheet">
+    <Surface className={"builder-sheet" + (rent ? " builder-sheet--rent" : "")}>
       <Header className="builder-sheet-header">
-        <span>{label}</span>
+        {rent
+          ? <img className="builder-rent-masthead" src={rentMasthead} alt={RENT_MASTHEAD_LABEL} width="1200" height="284" />
+          : <span>{label}</span>}
         <Title className="builder-sheet-title" dir="auto">{title}</Title>
       </Header>
       {documentRows(documentLines(title, body).join("\n")).map(({ type, text }, index) => type === "heading"
         ? <Heading className="builder-sheet-heading" key={index} dir="auto">{text}</Heading>
-        : type === "body" && <Paragraph className="builder-sheet-body" key={index} dir="auto">{text}</Paragraph>)}
+        : type !== "space" && <Paragraph
+          className={"builder-sheet-body" + (type === "center" ? " builder-sheet-center" : "")}
+          key={index} dir="auto">
+          {rent ? text.split(RENT_BLANK_PATTERN).map((part, partIndex) => partIndex % 2
+            ? <span className="builder-rent-blank" key={partIndex} title={part.slice(2, -2)}>{part.slice(2, -2)}</span>
+            : part) : text}
+        </Paragraph>)}
     </Surface>
   );
 }
@@ -32,7 +42,7 @@ function DocumentSheet({ title, body, label, compact = false }) {
 function PaperPreview({ item, lang, t }) {
   return (
     <span className={"builder-preview builder-preview--" + item.group} aria-hidden="true">
-      <DocumentSheet title={templateName(item, lang)} body={templateText(item, {}, lang)} label={t("builder.sample")} compact />
+      <DocumentSheet title={documentName(item, lang)} style={item.id} body={templateText(item, {}, lang)} label={t("builder.sample")} compact />
     </span>
   );
 }
@@ -50,7 +60,7 @@ export default function DocumentBuilder({ lang }) {
   }, [selected]);
 
   if (selected) {
-    const session = sessions[selected.id] || { ...NEW_SESSION, title: templateName(selected, lang) };
+    const session = sessions[selected.id] || { ...NEW_SESSION, title: documentName(selected, lang) };
     return <DraftRoom key={selected.id} item={selected} lang={lang} t={t} session={session}
       onBack={() => setSelected(null)}
       onChange={changes => setSessions(previous => ({
@@ -170,13 +180,13 @@ function DraftRoom({ item, lang, t, session, onChange, onBack }) {
     setExportError(false);
     setExporting(format);
     try {
-      const name = title.trim() || templateName(item, lang);
+      const name = title.trim() || documentName(item, lang);
       if (format === "pdf") {
         const { downloadPdf } = await import("../utils/documentPdf");
-        await downloadPdf(name, draft);
+        await downloadPdf(name, draft, item.id);
       } else {
         const { downloadWord } = await import("../utils/documentBuilder");
-        await downloadWord(name, draft);
+        await downloadWord(name, draft, item.id);
       }
     } catch {
       setExportError(true);
@@ -232,7 +242,7 @@ function DraftRoom({ item, lang, t, session, onChange, onBack }) {
               <label htmlFor="builder-draft">{t("builder.draft")}</label>
               <p className="builder-edit-help">{t("builder.headingHelp")}</p>
               <textarea id="builder-draft" dir="auto" ref={editor} maxLength={20000} value={draft} onChange={event => onChange({ draft: event.target.value })} />
-            </> : <DocumentSheet title={title.trim() || templateName(item, lang)} body={draft} label={t("builder.draftLabel")} />}
+            </> : <DocumentSheet title={title.trim() || documentName(item, lang)} style={item.id} body={draft} label={t("builder.draftLabel")} />}
             {exportError && <p role="status">{t("builder.downloadError")}</p>}
           </div>
         </div>

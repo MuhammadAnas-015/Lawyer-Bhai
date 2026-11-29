@@ -126,6 +126,36 @@ def _post_provider(url, headers, payload, deadline):
         return json.load(response)
 
 
+def _provider_denial_code(error):
+    """Log fixed provider codes only, never an upstream message or request data."""
+    safe = {
+        "PERMISSION_DENIED", "UNAUTHENTICATED", "RESOURCE_EXHAUSTED",
+        "API_KEY_INVALID", "API_KEY_SERVICE_BLOCKED", "API_KEY_HTTP_REFERRER_BLOCKED",
+        "API_KEY_IP_ADDRESS_BLOCKED", "CONSUMER_SUSPENDED", "SERVICE_DISABLED",
+        "access_denied", "account_deactivated", "invalid_api_key", "model_permission_denied",
+        "unsupported_country_region_territory", "country_not_supported", "organization_restricted",
+        "rate_limit_exceeded", "insufficient_quota", "permission_denied", "model_not_found",
+        "organization_disabled", "project_disabled", "authentication_error",
+    }
+    try:
+        raw = error.read(8192)
+        if not raw:
+            return "no_error_body"
+        try:
+            payload = json.loads(raw)
+        except (ValueError, UnicodeError):
+            return "cloudflare_page" if b"cloudflare" in raw.lower() else "non_json_response"
+        item = payload.get("error", {})
+        if not isinstance(item, dict):
+            return "unrecognized_json_error"
+        details = item.get("details") or []
+        reasons = [entry.get("reason") for entry in details if isinstance(entry, dict)]
+        reasons.extend((item.get("code"), item.get("type"), item.get("status")))
+        return next((value for value in reasons if isinstance(value, str) and value in safe), "unrecognized_json_error")
+    except (OSError, AttributeError):
+        return "error_body_unavailable"
+
+
 def _call_gemini(messages, system, deadline, *, json_mode=False):
     key = os.getenv("GEMINI_API_KEY", "").strip()
     if not key:
@@ -157,7 +187,7 @@ def _call_gemini(messages, system, deadline, *, json_mode=False):
                 return text
         _LOG.warning("Gemini returned no complete text response")
     except HTTPError as error:
-        _LOG.warning("Gemini request failed with HTTP %s", error.code)
+        _LOG.warning("Gemini request failed with HTTP %s (%s)", error.code, _provider_denial_code(error))
     except (OSError, ValueError, TypeError, AttributeError) as error:
         _LOG.warning("Gemini request failed: %s", type(error).__name__)
     return None
@@ -191,7 +221,7 @@ def _call_groq(messages, system, deadline, *, json_mode=False):
                     return text
                 _LOG.warning("Groq returned no complete response")
             except HTTPError as error:
-                _LOG.warning("Groq request failed with HTTP %s", error.code)
+                _LOG.warning("Groq request failed with HTTP %s (%s)", error.code, _provider_denial_code(error))
                 if error.code in (401, 429):
                     break
             except (OSError, ValueError, TypeError, AttributeError) as error:
@@ -510,3 +540,4 @@ def _generate_advice(query: str, laws: List[dict], category: str, lang: str = "e
     if "{bail}" in action:
         bail_txt = _BAIL[lang][bool(top.get("bailable"))]
     return intro.format(b=base) + f"{top['text_en'][:280]}... " + action.format(bail=bail_txt)
+

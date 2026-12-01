@@ -9,7 +9,7 @@ import re
 import os
 from time import monotonic
 from urllib.error import HTTPError
-from urllib.parse import quote
+from urllib.parse import quote, urlsplit
 from urllib.request import Request, urlopen
 from fastapi import FastAPI, HTTPException, UploadFile, File, Query
 from fastapi.middleware.cors import CORSMiddleware
@@ -229,9 +229,45 @@ def _call_groq(messages, system, deadline, *, json_mode=False):
     return None
 
 
+def _call_omniroute(messages, system, deadline, *, json_mode=False):
+    base_url = os.getenv("OMNIROUTE_BASE_URL", "").strip().rstrip("/")
+    key = os.getenv("OMNIROUTE_API_KEY", "").strip()
+    model = os.getenv("OMNIROUTE_MODEL", "").strip()
+    if not (base_url and key and model):
+        return None
+
+    try:
+        endpoint = urlsplit(base_url)
+        if (endpoint.scheme != "https" or not endpoint.hostname or endpoint.username
+                or endpoint.password or endpoint.query or endpoint.fragment):
+            _LOG.warning("OmniRoute requires an HTTPS base URL without credentials or query parameters")
+            return None
+        if endpoint.path.endswith("/chat/completions"):
+            _LOG.warning("OmniRoute base URL must exclude /chat/completions")
+            return None
+
+        turns = ([{"role": "system", "content": system}] if system else []) + messages
+        payload = {"model": model, "messages": turns, "max_tokens": 4000 if json_mode else 2600}
+        if json_mode:
+            payload["response_format"] = {"type": "json_object"}
+        data = _post_provider(
+            base_url + "/chat/completions", {"Authorization": f"Bearer {key}"}, payload, deadline,
+        )
+        choice = (data.get("choices") or [{}])[0]
+        text = (choice.get("message", {}).get("content") or "").strip()
+        if text and choice.get("finish_reason") in (None, "stop"):
+            return text
+        _LOG.warning("OmniRoute returned no complete response")
+    except HTTPError as error:
+        _LOG.warning("OmniRoute request failed with HTTP %s (%s)", error.code, _provider_denial_code(error))
+    except (OSError, ValueError, TypeError, AttributeError) as error:
+        _LOG.warning("OmniRoute request failed: %s", type(error).__name__)
+    return None
+
+
 def _provider_reply(messages, system="", *, json_mode=False):
     deadline = monotonic() + _PROVIDER_BUDGET_SECONDS
-    for name, call in (("gemini", _call_gemini), ("groq", _call_groq)):
+    for name, call in (("omniroute", _call_omniroute), ("gemini", _call_gemini), ("groq", _call_groq)):
         result = call(messages, system, deadline, json_mode=json_mode)
         if result:
             return name, result
@@ -540,4 +576,3 @@ def _generate_advice(query: str, laws: List[dict], category: str, lang: str = "e
     if "{bail}" in action:
         bail_txt = _BAIL[lang][bool(top.get("bailable"))]
     return intro.format(b=base) + f"{top['text_en'][:280]}... " + action.format(bail=bail_txt)
-

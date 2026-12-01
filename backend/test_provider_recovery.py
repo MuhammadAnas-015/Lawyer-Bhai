@@ -25,6 +25,27 @@ class BackendRepairTests(unittest.TestCase):
     def setUp(self):
         self.client = TestClient(main.app)
 
+    def test_omniroute_accepts_only_configured_secure_gateway(self):
+        gateway = {
+            "OMNIROUTE_BASE_URL": "https://gateway.example/v1",
+            "OMNIROUTE_API_KEY": "test-key",
+            "OMNIROUTE_MODEL": "configured-route",
+        }
+        model_response = {"choices": [{"finish_reason": "stop", "message": {"content": "Example"}}]}
+        messages = [{"role": "user", "content": "Fictional example"}]
+        with patch.dict("os.environ", gateway, clear=True), \
+            patch.object(main, "_post_provider", return_value=model_response) as request:
+            self.assertEqual(main._provider_reply(messages, "Drafting", json_mode=True), ("omniroute", "Example"))
+        url, headers, body, _ = request.call_args.args
+        self.assertEqual(url, "https://gateway.example/v1/chat/completions")
+        self.assertEqual(headers["Authorization"], "Bearer test-key")
+        self.assertEqual(body["model"], "configured-route")
+        self.assertEqual(body["response_format"], {"type": "json_object"})
+        gateway["OMNIROUTE_BASE_URL"] = "http://gateway.example/v1"
+        with patch.dict("os.environ", gateway, clear=True), patch.object(main, "_post_provider") as request:
+            self.assertEqual(main._provider_reply(messages), ("rule-based", None))
+        request.assert_not_called()
+
     def test_supported_gemini_model_and_no_reasoning_text(self):
         result = {"candidates": [{"finishReason": "STOP", "content": {"parts": [
             {"text": "internal", "thought": True}, {"text": "Answer"},
